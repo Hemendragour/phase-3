@@ -1,0 +1,76 @@
+  # ------------------------------
+# Node.js dependencies
+# ------------------------------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+package-lock.json
+
+# ------------------------------
+# Environment files (never commit secrets)
+# ------------------------------
+.env
+.env.*
+!.env.example
+!.env.phase3.example
+
+# ------------------------------
+# Logs and temporary files
+# ------------------------------
+logs/
+*.log
+*.pid
+*.seed
+*.pid.lock
+
+# ------------------------------
+# Build and coverage outputs
+# ------------------------------
+dist/
+build/
+coverage/
+.cache/
+.tmp/
+.out/
+
+# ------------------------------
+# Docker
+# ------------------------------
+Dockerfile.dev
+docker-compose.override.yml
+.dockerignore
+
+# ------------------------------
+# Certificates and keys
+# ------------------------------
+certs/
+*.pem
+*.crt
+*.key
+
+# ------------------------------
+# Editor & OS generated files
+# ------------------------------
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# ------------------------------
+# Testing and local scripts
+# ------------------------------
+jest-results.json
+test-results/
+scripts/local/
+
+# ------------------------------
+# Monitoring & infra outputs
+# ------------------------------
+monitoring/
+infrastructure/
+terraform.tfstate
+terraform.tfstate.backup
+*.tfvars

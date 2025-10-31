@@ -1,0 +1,5088 @@
+# version: '3.8'
+
+# version: '3.8'
+
+# services:
+#   # Main Auth Service
+#   auth-service:
+#     build:
+#       context: .
+#       dockerfile: Dockerfile
+#     container_name: auth-service-phase3
+#     ports:
+#       - "3000:3000"
+#       - "9090:9090" # Metrics port
+#     environment:
+#       - NODE_ENV=development
+#       - PORT=3000
+#       - JWT_SECRET=${JWT_SECRET:-your-jwt-secret-here}
+#       - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-your-refresh-secret-here}
+#       - MONGODB_URI=mongodb://mongodb:27017/authdb
+#       # Fixed Redis cluster configuration - use container names and correct ports
+#       - REDIS_CLUSTER_NODES=redis-node-1:7001,redis-node-2:7002,redis-node-3:7003
+#       - KAFKA_BROKERS=kafka1:9092,kafka2:9093,kafka3:9094
+#       - KAFKA_CLIENT_ID=auth-service
+#       - KAFKA_GROUP_ID=auth-service-group
+#       - LOG_LEVEL=debug
+#     depends_on:
+#       - mongodb
+#       - redis-cluster-init
+#       - kafka1
+#       - kafka2
+#       - kafka3
+#     volumes:
+#       - ./logs:/app/logs
+#       - ./src:/app/src:ro
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+
+#   # MongoDB
+#   mongodb:
+#     image: mongo:7.0
+#     container_name: mongodb
+#     ports:
+#       - "27017:27017"
+#     environment:
+#       MONGO_INITDB_DATABASE: authdb
+#     volumes:
+#       - mongodb_data:/data/db
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+
+#   # Redis Cluster Nodes
+#   redis-node-1:
+#     image: redis:7-alpine
+#     container_name: redis-node-1
+#     ports:
+#       - "7001:7001"
+#     command: redis-server --port 7001 --cluster-enabled yes --cluster-config-file nodes.conf --cluster-node-timeout 5000 --appendonly yes --bind 0.0.0.0
+#     volumes:
+#       - redis_node_1:/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+
+#   redis-node-2:
+#     image: redis:7-alpine
+#     container_name: redis-node-2
+#     ports:
+#       - "7002:7002"
+#     command: redis-server --port 7002 --cluster-enabled yes --cluster-config-file nodes.conf --cluster-node-timeout 5000 --appendonly yes --bind 0.0.0.0
+#     volumes:
+#       - redis_node_2:/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+
+#   redis-node-3:
+#     image: redis:7-alpine
+#     container_name: redis-node-3
+#     ports:
+#       - "7003:7003"
+#     command: redis-server --port 7003 --cluster-enabled yes --cluster-config-file nodes.conf --cluster-node-timeout 5000 --appendonly yes --bind 0.0.0.0
+#     volumes:
+#       - redis_node_3:/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+
+#   # Redis Cluster Initializer
+#   redis-cluster-init:
+#     image: redis:7-alpine
+#     container_name: redis-cluster-init
+#     depends_on:
+#       - redis-node-1
+#       - redis-node-2
+#       - redis-node-3
+#     command: |
+#       sh -c "
+#       sleep 15
+#       echo 'Initializing Redis Cluster...'
+#       redis-cli --cluster create redis-node-1:7001 redis-node-2:7002 redis-node-3:7003 --cluster-replicas 0 --cluster-yes || echo 'Cluster already initialized'
+#       echo 'Redis Cluster initialization complete'
+#       "
+#     networks:
+#       - auth-network
+#     restart: "no"
+
+#   # Zookeeper for Kafka
+#   zookeeper:
+#     image: confluentinc/cp-zookeeper:7.5.0
+#     container_name: zookeeper
+#     ports:
+#       - "2181:2181"
+#     environment:
+#       ZOOKEEPER_CLIENT_PORT: 2181
+#       ZOOKEEPER_TICK_TIME: 2000
+#     volumes:
+#       - zookeeper_data:/var/lib/zookeeper/data
+#       - zookeeper_logs:/var/lib/zookeeper/log
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+
+#   # Kafka Brokers
+#   kafka1:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka1
+#     depends_on:
+#       - zookeeper
+#     ports:
+#       - "9092:9092"
+#       - "19092:19092"
+#     environment:
+#       KAFKA_BROKER_ID: 1
+#       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+#       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka1:9092,PLAINTEXT_HOST://localhost:19092
+#       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+#       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+#       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 2
+#       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+#       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 2
+#       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+#       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+#       KAFKA_LOG_RETENTION_HOURS: 168
+#       KAFKA_LOG_SEGMENT_BYTES: 1073741824
+#       KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS: 300000
+#     volumes:
+#       - kafka_1_data:/var/lib/kafka/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+
+#   kafka2:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka2
+#     depends_on:
+#       - zookeeper
+#     ports:
+#       - "9093:9093"
+#       - "19093:19093"
+#     environment:
+#       KAFKA_BROKER_ID: 2
+#       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+#       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka2:9093,PLAINTEXT_HOST://localhost:19093
+#       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+#       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+#       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 2
+#       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+#       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 2
+#       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+#       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+#       KAFKA_LOG_RETENTION_HOURS: 168
+#       KAFKA_LOG_SEGMENT_BYTES: 1073741824
+#       KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS: 300000
+#     volumes:
+#       - kafka_2_data:/var/lib/kafka/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+
+#   kafka3:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka3
+#     depends_on:
+#       - zookeeper
+#     ports:
+#       - "9094:9094"
+#       - "19094:19094"
+#     environment:
+#       KAFKA_BROKER_ID: 3
+#       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+#       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka3:9094,PLAINTEXT_HOST://localhost:19094
+#       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+#       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+#       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 2
+#       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+#       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 2
+#       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+#       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+#       KAFKA_LOG_RETENTION_HOURS: 168
+#       KAFKA_LOG_SEGMENT_BYTES: 1073741824
+#       KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS: 300000
+#     volumes:
+#       - kafka_3_data:/var/lib/kafka/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+
+#   # Schema Registry
+#   schema-registry:
+#     image: confluentinc/cp-schema-registry:7.5.0
+#     container_name: schema-registry
+#     depends_on:
+#       - kafka1
+#       - kafka2
+#       - kafka3
+#     ports:
+#       - "8081:8081"
+#     environment:
+#       SCHEMA_REGISTRY_HOST_NAME: schema-registry
+#       SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka1:9092,kafka2:9093,kafka3:9094
+#       SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+
+#   # Kafka UI
+#   kafka-ui:
+#     image: provectuslabs/kafka-ui:latest
+#     container_name: kafka-ui
+#     depends_on:
+#       - kafka1
+#       - kafka2
+#       - kafka3
+#       - schema-registry
+#     ports:
+#       - "8080:8080"
+#     environment:
+#       KAFKA_CLUSTERS_0_NAME: auth-cluster
+#       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka1:9092,kafka2:9093,kafka3:9094
+#       KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+#       KAFKA_CLUSTERS_0_SCHEMAREGISTRY: http://schema-registry:8081
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+
+#   # Prometheus
+#   prometheus:
+#     image: prom/prometheus:latest
+#     container_name: prometheus
+#     command:
+#       - "--config.file=/etc/prometheus/prometheus.yml"
+#       - "--storage.tsdb.path=/prometheus"
+#       - "--web.console.libraries=/usr/share/prometheus/console_libraries"
+#       - "--web.console.templates=/usr/share/prometheus/consoles"
+#     ports:
+#       - "9091:9090"
+#     volumes:
+#       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+#       - prometheus_data:/prometheus
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+
+#   # Grafana
+#   grafana:
+#     image: grafana/grafana:latest
+#     container_name: grafana
+#     ports:
+#       - "3001:3000"
+#     environment:
+#       - GF_SECURITY_ADMIN_USER=admin
+#       - GF_SECURITY_ADMIN_PASSWORD=admin123
+#       - GF_USERS_ALLOW_SIGN_UP=false
+#     volumes:
+#       - grafana_data:/var/lib/grafana
+#       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+
+#   # Jaeger for Tracing
+#   jaeger:
+#     image: jaegertracing/all-in-one:1.49
+#     container_name: jaeger
+#     ports:
+#       - "5775:5775/udp"
+#       - "6831:6831/udp"
+#       - "6832:6832/udp"
+#       - "5778:5778"
+#       - "16686:16686"
+#       - "14268:14268"
+#       - "14250:14250"
+#       - "9411:9411"
+#     environment:
+#       COLLECTOR_ZIPKIN_HOST_PORT: :9411
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+
+# volumes:
+#   mongodb_data:
+#   redis_node_1:
+#   redis_node_2:
+#   redis_node_3:
+#   zookeeper_data:
+#   zookeeper_logs:
+#   kafka_1_data:
+#   kafka_2_data:
+#   kafka_3_data:
+#   prometheus_data:
+#   grafana_data:
+
+# networks:
+#   auth-network:
+#     driver: bridge
+# version: "3.8"
+
+# services:
+#   # Main Auth Service
+#   auth-service:
+#     build:
+#       context: .
+#       dockerfile: Dockerfile
+#     container_name: auth-service-phase3
+#     ports:
+#       - "3000:3000"
+#       - "9090:9090" # Metrics port
+#     environment:
+#       - NODE_ENV=development
+#       - PORT=3000
+#       - JWT_SECRET=${JWT_SECRET:-your-jwt-secret-here}
+#       - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-your-refresh-secret-here}
+#       - MONGODB_URI=mongodb://mongodb:27017/authdb
+#       # Redis cluster configuration
+#       - REDIS_CLUSTER_NODES=redis-node-1:7001,redis-node-2:7002,redis-node-3:7003
+#       - KAFKA_BROKERS=kafka1:9092,kafka2:9093,kafka3:9094
+#       - KAFKA_CLIENT_ID=auth-service
+#       - KAFKA_GROUP_ID=auth-service-group
+#       - LOG_LEVEL=debug
+#       # Jaeger tracing
+#       - JAEGER_ENDPOINT=http://jaeger:14268/api/traces
+#       - JAEGER_SERVICE_NAME=auth-service
+#     depends_on:
+#       mongodb:
+#         condition: service_started
+#       # redis-cluster-init:
+#       #   condition: service_completed_successfully
+#       kafka1:
+#         condition: service_healthy
+#       kafka2:
+#         condition: service_healthy
+#       kafka3:
+#         condition: service_healthy
+#     volumes:
+#       - ./logs:/app/logs
+#       - ./src:/app/src:ro
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1g
+#           cpus: "0.5"
+#         reservations:
+#           memory: 512m
+#           cpus: "0.25"
+#     healthcheck:
+#       test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 40s
+
+#   # MongoDB
+#   mongodb:
+#     image: mongo:7.0
+#     container_name: mongodb
+#     ports:
+#       - "27017:27017"
+#     environment:
+#       MONGO_INITDB_DATABASE: authdb
+#       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-admin}
+#       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-password123}
+#     volumes:
+#       - mongodb_data:/data/db
+#       - mongodb_config:/data/configdb
+#       - ./init-scripts:/docker-entrypoint-initdb.d:ro
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#         reservations:
+#           memory: 1g
+#           cpus: "0.5"
+#     healthcheck:
+#       test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 40s
+
+#   # Zookeeper for Kafka
+#   zookeeper:
+#     image: confluentinc/cp-zookeeper:7.5.0
+#     container_name: zookeeper
+#     ports:
+#       - "2181:2181"
+#     environment:
+#       ZOOKEEPER_CLIENT_PORT: 2181
+#       ZOOKEEPER_TICK_TIME: 2000
+#       ZOOKEEPER_INIT_LIMIT: 10
+#       ZOOKEEPER_SYNC_LIMIT: 5
+#       ZOOKEEPER_MAX_CLIENT_CNXNS: 60
+#       ZOOKEEPER_SNAP_RETAIN_COUNT: 3
+#       ZOOKEEPER_PURGE_INTERVAL: 24
+#     volumes:
+#       - zookeeper_data:/var/lib/zookeeper/data
+#       - zookeeper_logs:/var/lib/zookeeper/log
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1g
+#           cpus: "0.5"
+#         reservations:
+#           memory: 512m
+#           cpus: "0.25"
+#     healthcheck:
+#       test: ["CMD", "nc", "-z", "localhost", "2181"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   # Kafka Brokers
+#   kafka1:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka1
+#     depends_on:
+#       zookeeper:
+#         condition: service_healthy
+#     ports:
+#       - "9092:9092"
+#       - "19092:19092"
+#     environment:
+#       KAFKA_BROKER_ID: 1
+#       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+#       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka1:9092,PLAINTEXT_HOST://localhost:19092
+#       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+#       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+#       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+#       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+#       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+#       KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+#       KAFKA_MIN_INSYNC_REPLICAS: 2
+#       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 3000
+#       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+#       KAFKA_LOG_RETENTION_HOURS: 168
+#       KAFKA_LOG_SEGMENT_BYTES: 1073741824
+#       KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS: 300000
+#       KAFKA_NUM_PARTITIONS: 3
+#       KAFKA_COMPRESSION_TYPE: snappy
+#       KAFKA_LOG_CLEANUP_POLICY: delete
+#       KAFKA_JVM_PERFORMANCE_OPTS: "-server -XX:+UseG1GC -XX:MaxGCPauseMillis=20 -XX:InitiatingHeapOccupancyPercent=35 -XX:+ExplicitGCInvokesConcurrent -Djava.awt.headless=true"
+#       KAFKA_HEAP_OPTS: "-Xmx1g -Xms1g"
+#     volumes:
+#       - kafka_1_data:/var/lib/kafka/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#         reservations:
+#           memory: 1g
+#           cpus: "0.5"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "kafka-broker-api-versions",
+#           "--bootstrap-server",
+#           "localhost:9092",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 60s
+
+#   kafka2:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka2
+#     depends_on:
+#       zookeeper:
+#         condition: service_healthy
+#     ports:
+#       - "9093:9093"
+#       - "19093:19093"
+#     environment:
+#       KAFKA_BROKER_ID: 2
+#       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+#       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka2:9093,PLAINTEXT_HOST://localhost:19093
+#       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+#       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+#       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+#       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+#       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+#       KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+#       KAFKA_MIN_INSYNC_REPLICAS: 2
+#       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 3000
+#       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+#       KAFKA_LOG_RETENTION_HOURS: 168
+#       KAFKA_LOG_SEGMENT_BYTES: 1073741824
+#       KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS: 300000
+#       KAFKA_NUM_PARTITIONS: 3
+#       KAFKA_COMPRESSION_TYPE: snappy
+#       KAFKA_LOG_CLEANUP_POLICY: delete
+#       KAFKA_JVM_PERFORMANCE_OPTS: "-server -XX:+UseG1GC -XX:MaxGCPauseMillis=20 -XX:InitiatingHeapOccupancyPercent=35 -XX:+ExplicitGCInvokesConcurrent -Djava.awt.headless=true"
+#       KAFKA_HEAP_OPTS: "-Xmx1g -Xms1g"
+#     volumes:
+#       - kafka_2_data:/var/lib/kafka/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#         reservations:
+#           memory: 1g
+#           cpus: "0.5"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "kafka-broker-api-versions",
+#           "--bootstrap-server",
+#           "localhost:9093",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 60s
+
+#   kafka3:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka3
+#     depends_on:
+#       zookeeper:
+#         condition: service_healthy
+#     ports:
+#       - "9094:9094"
+#       - "19094:19094"
+#     environment:
+#       KAFKA_BROKER_ID: 3
+#       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+#       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka3:9094,PLAINTEXT_HOST://localhost:19094
+#       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+#       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+#       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+#       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+#       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+#       KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+#       KAFKA_MIN_INSYNC_REPLICAS: 2
+#       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 3000
+#       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+#       KAFKA_LOG_RETENTION_HOURS: 168
+#       KAFKA_LOG_SEGMENT_BYTES: 1073741824
+#       KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS: 300000
+#       KAFKA_NUM_PARTITIONS: 3
+#       KAFKA_COMPRESSION_TYPE: snappy
+#       KAFKA_LOG_CLEANUP_POLICY: delete
+#       KAFKA_JVM_PERFORMANCE_OPTS: "-server -XX:+UseG1GC -XX:MaxGCPauseMillis=20 -XX:InitiatingHeapOccupancyPercent=35 -XX:+ExplicitGCInvokesConcurrent -Djava.awt.headless=true"
+#       KAFKA_HEAP_OPTS: "-Xmx1g -Xms1g"
+#     volumes:
+#       - kafka_3_data:/var/lib/kafka/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#         reservations:
+#           memory: 1g
+#           cpus: "0.5"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "kafka-broker-api-versions",
+#           "--bootstrap-server",
+#           "localhost:9094",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 60s
+
+#   # Schema Registry
+#   schema-registry:
+#     image: confluentinc/cp-schema-registry:7.5.0
+#     container_name: schema-registry
+#     depends_on:
+#       kafka1:
+#         condition: service_healthy
+#       kafka2:
+#         condition: service_healthy
+#       kafka3:
+#         condition: service_healthy
+#     ports:
+#       - "8081:8081"
+#     environment:
+#       SCHEMA_REGISTRY_HOST_NAME: schema-registry
+#       SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka1:9092,kafka2:9093,kafka3:9094
+#       SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+#       SCHEMA_REGISTRY_KAFKASTORE_TOPIC_REPLICATION_FACTOR: 3
+#       SCHEMA_REGISTRY_DEBUG: "true"
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1g
+#           cpus: "0.5"
+#         reservations:
+#           memory: 512m
+#           cpus: "0.25"
+#     healthcheck:
+#       test: ["CMD", "curl", "-f", "http://localhost:8081/subjects"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 40s
+
+#   # Kafka UI
+#   kafka-ui:
+#     image: provectuslabs/kafka-ui:latest
+#     container_name: kafka-ui
+#     depends_on:
+#       kafka1:
+#         condition: service_healthy
+#       kafka2:
+#         condition: service_healthy
+#       kafka3:
+#         condition: service_healthy
+#       schema-registry:
+#         condition: service_healthy
+#     ports:
+#       - "8080:8080"
+#     environment:
+#       KAFKA_CLUSTERS_0_NAME: auth-cluster
+#       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka1:9092,kafka2:9093,kafka3:9094
+#       KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+#       KAFKA_CLUSTERS_0_SCHEMAREGISTRY: http://schema-registry:8081
+#       KAFKA_CLUSTERS_0_KAFKACONNECT_0_NAME: main
+#       DYNAMIC_CONFIG_ENABLED: "true"
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1g
+#           cpus: "0.5"
+#         reservations:
+#           memory: 512m
+#           cpus: "0.25"
+
+#   # Prometheus
+#   prometheus:
+#     image: prom/prometheus:latest
+#     container_name: prometheus
+#     command:
+#       - "--config.file=/etc/prometheus/prometheus.yml"
+#       - "--storage.tsdb.path=/prometheus"
+#       - "--web.console.libraries=/usr/share/prometheus/console_libraries"
+#       - "--web.console.templates=/usr/share/prometheus/consoles"
+#       - "--storage.tsdb.retention.time=30d"
+#       - "--web.enable-lifecycle"
+#     ports:
+#       - "9091:9090"
+#     volumes:
+#       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+#       - prometheus_data:/prometheus
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#         reservations:
+#           memory: 1g
+#           cpus: "0.5"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "wget",
+#           "--no-verbose",
+#           "--tries=1",
+#           "--spider",
+#           "http://localhost:9090/-/healthy",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   # Grafana
+#   grafana:
+#     image: grafana/grafana:latest
+#     container_name: grafana
+#     ports:
+#       - "3001:3000"
+#     environment:
+#       - GF_SECURITY_ADMIN_USER=${GRAFANA_USER:-admin}
+#       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin123}
+#       - GF_USERS_ALLOW_SIGN_UP=false
+#       - GF_INSTALL_PLUGINS=grafana-piechart-panel
+#       - GF_SECURITY_ALLOW_EMBEDDING=true
+#     volumes:
+#       - grafana_data:/var/lib/grafana
+#       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+#       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1g
+#           cpus: "0.5"
+#         reservations:
+#           memory: 512m
+#           cpus: "0.25"
+#     healthcheck:
+#       test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   # Jaeger for Tracing
+#   jaeger:
+#     image: jaegertracing/all-in-one:1.49
+#     container_name: jaeger
+#     ports:
+#       - "5775:5775/udp"
+#       - "6831:6831/udp"
+#       - "6832:6832/udp"
+#       - "5778:5778"
+#       - "16686:16686"
+#       - "14268:14268"
+#       - "14250:14250"
+#       - "9411:9411"
+#     environment:
+#       COLLECTOR_ZIPKIN_HOST_PORT: :9411
+#       SPAN_STORAGE_TYPE: memory
+#       JAEGER_DISABLED: false
+#       JAEGER_SAMPLER_TYPE: const
+#       JAEGER_SAMPLER_PARAM: 1
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1g
+#           cpus: "0.5"
+#         reservations:
+#           memory: 512m
+#           cpus: "0.25"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "wget",
+#           "--no-verbose",
+#           "--tries=1",
+#           "--spider",
+#           "http://localhost:14269/",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   # Kafka Topic Initializer
+#   kafka-init:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka-init
+#     depends_on:
+#       kafka1:
+#         condition: service_healthy
+#       kafka2:
+#         condition: service_healthy
+#       kafka3:
+#         condition: service_healthy
+#     command: |
+#       bash -c "
+#       echo 'Waiting for Kafka to be ready...'
+#       sleep 30
+#       echo 'Creating topics...'
+#       kafka-topics --create --topic user-events --bootstrap-server kafka1:9092 --partitions 3 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic auth-events --bootstrap-server kafka1:9092 --partitions 3 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic audit-logs --bootstrap-server kafka1:9092 --partitions 3 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic notifications --bootstrap-server kafka1:9092 --partitions 3 --replication-factor 3 --if-not-exists
+#       echo 'Topics created successfully'
+#       kafka-topics --list --bootstrap-server kafka1:9092
+#       "
+#     networks:
+#       - auth-network
+#     restart: "no"
+
+# volumes:
+#   mongodb_data:
+#     driver: local
+#   mongodb_config:
+#     driver: local
+
+#   zookeeper_data:
+#     driver: local
+#   zookeeper_logs:
+#     driver: local
+#   kafka_1_data:
+#     driver: local
+#   kafka_2_data:
+#     driver: local
+#   kafka_3_data:
+#     driver: local
+#   prometheus_data:
+#     driver: local
+#   grafana_data:
+#     driver: local
+# networks:
+#   auth-network:
+#     driver: bridge
+
+# version: "3.8"
+
+# ================================
+# NETWORKS - DEFINE FIRST!
+# ================================
+# networks:
+#   auth-network:
+#     driver: bridge
+#     ipam:
+#       config:
+#         - subnet: 172.20.0.0/16
+
+# # ================================
+# # VOLUMES
+# # ================================
+# volumes:
+#   # Redis volumes
+#   redis_node_1_data:
+#     driver: local
+#   redis_node_2_data:
+#     driver: local
+#   redis_node_3_data:
+#     driver: local
+#   redis_node_4_data:
+#     driver: local
+#   redis_node_5_data:
+#     driver: local
+#   redis_node_6_data:
+#     driver: local
+
+#   # MongoDB volumes
+#   mongodb_data:
+#     driver: local
+#   mongodb_config:
+#     driver: local
+
+#   # Kafka volumes
+#   zookeeper_data:
+#     driver: local
+#   zookeeper_logs:
+#     driver: local
+#   kafka_1_data:
+#     driver: local
+#   kafka_2_data:
+#     driver: local
+#   kafka_3_data:
+#     driver: local
+
+#   # Monitoring volumes
+#   prometheus_data:
+#     driver: local
+#   grafana_data:
+#     driver: local
+
+# services:
+#   # ================================
+#   # REDIS CLUSTER (6 NODES - 3 MASTERS + 3 SLAVES)
+#   # ================================
+
+#   redis-node-1:
+#     image: redis:7.0-alpine
+#     container_name: redis-node-1
+#     hostname: redis-node-1
+#     ports:
+#       - "7001:7001"
+#       - "17001:17001"
+#     command: >
+#       redis-server
+#       --port 7001
+#       --cluster-enabled yes
+#       --cluster-config-file nodes.conf
+#       --cluster-node-timeout 5000
+#       --appendonly yes
+#       --bind 0.0.0.0
+#       --protected-mode no
+#       --cluster-announce-ip redis-node-1
+#       --cluster-announce-port 7001
+#       --cluster-announce-bus-port 17001
+#       --maxmemory 1gb
+#       --maxmemory-policy allkeys-lru
+#       --save 900 1
+#       --save 300 10
+#       --save 60 10000
+#       --requirepass ${REDIS_PASSWORD:-redis123}
+#       --masterauth ${REDIS_PASSWORD:-redis123}
+#     volumes:
+#       - redis_node_1_data:/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1.5g
+#           cpus: "0.5"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "redis-cli",
+#           "-p",
+#           "7001",
+#           "-a",
+#           "${REDIS_PASSWORD:-redis123}",
+#           "ping",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   redis-node-2:
+#     image: redis:7.0-alpine
+#     container_name: redis-node-2
+#     hostname: redis-node-2
+#     ports:
+#       - "7002:7002"
+#       - "17002:17002"
+#     command: >
+#       redis-server
+#       --port 7002
+#       --cluster-enabled yes
+#       --cluster-config-file nodes.conf
+#       --cluster-node-timeout 5000
+#       --appendonly yes
+#       --bind 0.0.0.0
+#       --protected-mode no
+#       --cluster-announce-ip redis-node-2
+#       --cluster-announce-port 7002
+#       --cluster-announce-bus-port 17002
+#       --maxmemory 1gb
+#       --maxmemory-policy allkeys-lru
+#       --save 900 1
+#       --save 300 10
+#       --save 60 10000
+#       --requirepass ${REDIS_PASSWORD:-redis123}
+#       --masterauth ${REDIS_PASSWORD:-redis123}
+#     volumes:
+#       - redis_node_2_data:/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1.5g
+#           cpus: "0.5"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "redis-cli",
+#           "-p",
+#           "7002",
+#           "-a",
+#           "${REDIS_PASSWORD:-redis123}",
+#           "ping",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   redis-node-3:
+#     image: redis:7.0-alpine
+#     container_name: redis-node-3
+#     hostname: redis-node-3
+#     ports:
+#       - "7003:7003"
+#       - "17003:17003"
+#     command: >
+#       redis-server
+#       --port 7003
+#       --cluster-enabled yes
+#       --cluster-config-file nodes.conf
+#       --cluster-node-timeout 5000
+#       --appendonly yes
+#       --bind 0.0.0.0
+#       --protected-mode no
+#       --cluster-announce-ip redis-node-3
+#       --cluster-announce-port 7003
+#       --cluster-announce-bus-port 17003
+#       --maxmemory 1gb
+#       --maxmemory-policy allkeys-lru
+#       --save 900 1
+#       --save 300 10
+#       --save 60 10000
+#       --requirepass ${REDIS_PASSWORD:-redis123}
+#       --masterauth ${REDIS_PASSWORD:-redis123}
+#     volumes:
+#       - redis_node_3_data:/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1.5g
+#           cpus: "0.5"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "redis-cli",
+#           "-p",
+#           "7003",
+#           "-a",
+#           "${REDIS_PASSWORD:-redis123}",
+#           "ping",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   redis-node-4:
+#     image: redis:7.0-alpine
+#     container_name: redis-node-4
+#     hostname: redis-node-4
+#     ports:
+#       - "7004:7004"
+#       - "17004:17004"
+#     command: >
+#       redis-server
+#       --port 7004
+#       --cluster-enabled yes
+#       --cluster-config-file nodes.conf
+#       --cluster-node-timeout 5000
+#       --appendonly yes
+#       --bind 0.0.0.0
+#       --protected-mode no
+#       --cluster-announce-ip redis-node-4
+#       --cluster-announce-port 7004
+#       --cluster-announce-bus-port 17004
+#       --maxmemory 1gb
+#       --maxmemory-policy allkeys-lru
+#       --save 900 1
+#       --save 300 10
+#       --save 60 10000
+#       --requirepass ${REDIS_PASSWORD:-redis123}
+#       --masterauth ${REDIS_PASSWORD:-redis123}
+#     volumes:
+#       - redis_node_4_data:/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1.5g
+#           cpus: "0.5"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "redis-cli",
+#           "-p",
+#           "7004",
+#           "-a",
+#           "${REDIS_PASSWORD:-redis123}",
+#           "ping",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   redis-node-5:
+#     image: redis:7.0-alpine
+#     container_name: redis-node-5
+#     hostname: redis-node-5
+#     ports:
+#       - "7005:7005"
+#       - "17005:17005"
+#     command: >
+#       redis-server
+#       --port 7005
+#       --cluster-enabled yes
+#       --cluster-config-file nodes.conf
+#       --cluster-node-timeout 5000
+#       --appendonly yes
+#       --bind 0.0.0.0
+#       --protected-mode no
+#       --cluster-announce-ip redis-node-5
+#       --cluster-announce-port 7005
+#       --cluster-announce-bus-port 17005
+#       --maxmemory 1gb
+#       --maxmemory-policy allkeys-lru
+#       --save 900 1
+#       --save 300 10
+#       --save 60 10000
+#       --requirepass ${REDIS_PASSWORD:-redis123}
+#       --masterauth ${REDIS_PASSWORD:-redis123}
+#     volumes:
+#       - redis_node_5_data:/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1.5g
+#           cpus: "0.5"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "redis-cli",
+#           "-p",
+#           "7005",
+#           "-a",
+#           "${REDIS_PASSWORD:-redis123}",
+#           "ping",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   redis-node-6:
+#     image: redis:7.0-alpine
+#     container_name: redis-node-6
+#     hostname: redis-node-6
+#     ports:
+#       - "7006:7006"
+#       - "17006:17006"
+#     command: >
+#       redis-server
+#       --port 7006
+#       --cluster-enabled yes
+#       --cluster-config-file nodes.conf
+#       --cluster-node-timeout 5000
+#       --appendonly yes
+#       --bind 0.0.0.0
+#       --protected-mode no
+#       --cluster-announce-ip redis-node-6
+#       --cluster-announce-port 7006
+#       --cluster-announce-bus-port 17006
+#       --maxmemory 1gb
+#       --maxmemory-policy allkeys-lru
+#       --save 900 1
+#       --save 300 10
+#       --save 60 10000
+#       --requirepass ${REDIS_PASSWORD:-redis123}
+#       --masterauth ${REDIS_PASSWORD:-redis123}
+#     volumes:
+#       - redis_node_6_data:/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1.5g
+#           cpus: "0.5"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "redis-cli",
+#           "-p",
+#           "7006",
+#           "-a",
+#           "${REDIS_PASSWORD:-redis123}",
+#           "ping",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   # ================================
+#   # REDIS CLUSTER INITIALIZER
+#   # ================================
+
+#   redis-cluster-init:
+#   image: redis:7.0-alpine
+#   container_name: redis-cluster-init
+#   depends_on:
+#     redis-node-1:
+#       condition: service_healthy
+#     redis-node-2:
+#       condition: service_healthy
+#     redis-node-3:
+#       condition: service_healthy
+#     redis-node-4:
+#       condition: service_healthy
+#     redis-node-5:
+#       condition: service_healthy
+#     redis-node-6:
+#       condition: service_healthy
+#     command: >
+#        - /bin/sh
+#     - -c
+#     - |
+#       echo "Waiting for Redis nodes to be ready..."
+#       sleep 10
+#       echo "Creating Redis cluster for 1M users..."
+#       redis-cli -a $${REDIS_PASSWORD:-redis123} --cluster create \
+#         redis-node-1:7001 \
+#         redis-node-2:7002 \
+#         redis-node-3:7003 \
+#         redis-node-4:7004 \
+#         redis-node-5:7005 \
+#         redis-node-6:7006 \
+#         --cluster-replicas 1 \
+#         --cluster-yes
+#       echo "Redis cluster created successfully!"
+#       echo "Cluster Info:"
+#       redis-cli -h redis-node-1 -p 7001 -a $${REDIS_PASSWORD:-redis123} cluster info
+#       echo "Cluster Nodes:"
+#       redis-cli -h redis-node-1 -p 7001 -a $${REDIS_PASSWORD:-redis123} cluster nodes
+#   networks:
+#     - auth-network
+#   restart: "no"
+
+#   # ================================
+#   # REDIS COMMANDER (MANAGEMENT UI)
+#   # ================================
+
+#   redis-commander:
+#     image: rediscommander/redis-commander:latest
+#     container_name: redis-commander
+#     depends_on:
+#       redis-cluster-init:
+#         condition: service_completed_successfully
+#     ports:
+#       - "8082:8081"
+#     environment:
+#       - REDIS_HOSTS=cluster:redis-node-1:7001:0:${REDIS_PASSWORD:-redis123}
+#       - HTTP_USER=admin
+#       - HTTP_PASSWORD=${REDIS_COMMANDER_PASSWORD:-admin123}
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 512m
+#           cpus: "0.25"
+
+#   # ================================
+#   # MAIN AUTH SERVICE
+#   # ================================
+
+#   auth-service:
+#     build:
+#       context: .
+#       dockerfile: Dockerfile
+#     container_name: auth-service-phase3
+#     ports:
+#       - "3000:3000"
+#       - "9090:9090"
+#     environment:
+#       - NODE_ENV=development
+#       - PORT=3000
+#       - JWT_SECRET=${JWT_SECRET:-your-jwt-secret-here}
+#       - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-your-refresh-secret-here}
+#       - MONGODB_URI=mongodb://mongodb:27017/authdb
+#       - REDIS_NODES=[{"host":"redis-node-1","port":7001},{"host":"redis-node-2","port":7002},{"host":"redis-node-3","port":7003},{"host":"redis-node-4","port":7004},{"host":"redis-node-5","port":7005},{"host":"redis-node-6","port":7006}]
+#       - REDIS_PASSWORD=${REDIS_PASSWORD:-redis123}
+#       - REDIS_CLUSTER_MODE=true
+#       - KAFKA_BROKERS=kafka1:9092,kafka2:9093,kafka3:9094
+#       - KAFKA_CLIENT_ID=auth-service
+#       - KAFKA_GROUP_ID=auth-service-group
+#       - LOG_LEVEL=debug
+#       - JAEGER_ENDPOINT=http://jaeger:14268/api/traces
+#       - JAEGER_SERVICE_NAME=auth-service
+#     depends_on:
+#       mongodb:
+#         condition: service_started
+#       redis-cluster-init:
+#         condition: service_completed_successfully
+#       kafka1:
+#         condition: service_healthy
+#       kafka2:
+#         condition: service_healthy
+#       kafka3:
+#         condition: service_healthy
+#     volumes:
+#       - ./logs:/app/logs
+#       - ./src:/app/src:ro
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#     healthcheck:
+#       test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 60s
+
+#   # ================================
+#   # MONGODB
+#   # ================================
+
+#   mongodb:
+#     image: mongo:7.0
+#     container_name: mongodb
+#     ports:
+#       - "27017:27017"
+#     environment:
+#       MONGO_INITDB_DATABASE: authdb
+#       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-admin}
+#       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-password123}
+#     volumes:
+#       - mongodb_data:/data/db
+#       - mongodb_config:/data/configdb
+#       - ./init-scripts:/docker-entrypoint-initdb.d:ro
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#     healthcheck:
+#       test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 40s
+
+#   # ================================
+#   # KAFKA CLUSTER
+#   # ================================
+
+#   zookeeper:
+#     image: confluentinc/cp-zookeeper:7.5.0
+#     container_name: zookeeper
+#     ports:
+#       - "2181:2181"
+#     environment:
+#       ZOOKEEPER_CLIENT_PORT: 2181
+#       ZOOKEEPER_TICK_TIME: 2000
+#       ZOOKEEPER_INIT_LIMIT: 10
+#       ZOOKEEPER_SYNC_LIMIT: 5
+#       ZOOKEEPER_MAX_CLIENT_CNXNS: 60
+#     volumes:
+#       - zookeeper_data:/var/lib/zookeeper/data
+#       - zookeeper_logs:/var/lib/zookeeper/log
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1g
+#           cpus: "0.5"
+#     healthcheck:
+#       test: ["CMD", "nc", "-z", "localhost", "2181"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   kafka1:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka1
+#     depends_on:
+#       zookeeper:
+#         condition: service_healthy
+#     ports:
+#       - "9092:9092"
+#       - "19092:19092"
+#     environment:
+#       KAFKA_BROKER_ID: 1
+#       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+#       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka1:9092,PLAINTEXT_HOST://localhost:19092
+#       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+#       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+#       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+#       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+#       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+#       KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+#       KAFKA_MIN_INSYNC_REPLICAS: 2
+#       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+#       KAFKA_NUM_PARTITIONS: 6
+#       KAFKA_COMPRESSION_TYPE: snappy
+#       KAFKA_HEAP_OPTS: "-Xmx1g -Xms1g"
+#     volumes:
+#       - kafka_1_data:/var/lib/kafka/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "kafka-broker-api-versions",
+#           "--bootstrap-server",
+#           "localhost:9092",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 60s
+
+#   kafka2:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka2
+#     depends_on:
+#       zookeeper:
+#         condition: service_healthy
+#     ports:
+#       - "9093:9093"
+#       - "19093:19093"
+#     environment:
+#       KAFKA_BROKER_ID: 2
+#       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+#       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka2:9093,PLAINTEXT_HOST://localhost:19093
+#       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+#       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+#       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+#       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+#       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+#       KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+#       KAFKA_MIN_INSYNC_REPLICAS: 2
+#       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+#       KAFKA_NUM_PARTITIONS: 6
+#       KAFKA_COMPRESSION_TYPE: snappy
+#       KAFKA_HEAP_OPTS: "-Xmx1g -Xms1g"
+#     volumes:
+#       - kafka_2_data:/var/lib/kafka/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "kafka-broker-api-versions",
+#           "--bootstrap-server",
+#           "localhost:9093",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 60s
+
+#   kafka3:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka3
+#     depends_on:
+#       zookeeper:
+#         condition: service_healthy
+#     ports:
+#       - "9094:9094"
+#       - "19094:19094"
+#     environment:
+#       KAFKA_BROKER_ID: 3
+#       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+#       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka3:9094,PLAINTEXT_HOST://localhost:19094
+#       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+#       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+#       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+#       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+#       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+#       KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+#       KAFKA_MIN_INSYNC_REPLICAS: 2
+#       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+#       KAFKA_NUM_PARTITIONS: 6
+#       KAFKA_COMPRESSION_TYPE: snappy
+#       KAFKA_HEAP_OPTS: "-Xmx1g -Xms1g"
+#     volumes:
+#       - kafka_3_data:/var/lib/kafka/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "kafka-broker-api-versions",
+#           "--bootstrap-server",
+#           "localhost:9094",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 60s
+
+#   # ================================
+#   # SCHEMA REGISTRY
+#   # ================================
+
+#   schema-registry:
+#     image: confluentinc/cp-schema-registry:7.5.0
+#     container_name: schema-registry
+#     depends_on:
+#       kafka1:
+#         condition: service_healthy
+#       kafka2:
+#         condition: service_healthy
+#       kafka3:
+#         condition: service_healthy
+#     ports:
+#       - "8081:8081"
+#     environment:
+#       SCHEMA_REGISTRY_HOST_NAME: schema-registry
+#       SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka1:9092,kafka2:9093,kafka3:9094
+#       SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+#       SCHEMA_REGISTRY_KAFKASTORE_TOPIC_REPLICATION_FACTOR: 3
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1g
+#           cpus: "0.5"
+#     healthcheck:
+#       test: ["CMD", "curl", "-f", "http://localhost:8081/subjects"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 40s
+
+#   # ================================
+#   # KAFKA UI
+#   # ================================
+
+#   kafka-ui:
+#     image: provectuslabs/kafka-ui:latest
+#     container_name: kafka-ui
+#     depends_on:
+#       kafka1:
+#         condition: service_healthy
+#       kafka2:
+#         condition: service_healthy
+#       kafka3:
+#         condition: service_healthy
+#       schema-registry:
+#         condition: service_healthy
+#     ports:
+#       - "8080:8080"
+#     environment:
+#       KAFKA_CLUSTERS_0_NAME: auth-cluster
+#       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka1:9092,kafka2:9093,kafka3:9094
+#       KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+#       KAFKA_CLUSTERS_0_SCHEMAREGISTRY: http://schema-registry:8081
+#       DYNAMIC_CONFIG_ENABLED: "true"
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+
+#   # ================================
+#   # MONITORING STACK
+#   # ================================
+
+#   prometheus:
+#     image: prom/prometheus:latest
+#     container_name: prometheus
+#     command:
+#       - "--config.file=/etc/prometheus/prometheus.yml"
+#       - "--storage.tsdb.path=/prometheus"
+#       - "--web.console.libraries=/usr/share/prometheus/console_libraries"
+#       - "--web.console.templates=/usr/share/prometheus/consoles"
+#       - "--storage.tsdb.retention.time=30d"
+#       - "--web.enable-lifecycle"
+#     ports:
+#       - "9091:9090"
+#     volumes:
+#       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+#       - prometheus_data:/prometheus
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+
+#   grafana:
+#     image: grafana/grafana:latest
+#     container_name: grafana
+#     ports:
+#       - "3001:3000"
+#     environment:
+#       - GF_SECURITY_ADMIN_USER=${GRAFANA_USER:-admin}
+#       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin123}
+#       - GF_USERS_ALLOW_SIGN_UP=false
+#     volumes:
+#       - grafana_data:/var/lib/grafana
+#       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+#       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1g
+#           cpus: "0.5"
+
+#   jaeger:
+#     image: jaegertracing/all-in-one:1.49
+#     container_name: jaeger
+#     ports:
+#       - "5775:5775/udp"
+#       - "6831:6831/udp"
+#       - "6832:6832/udp"
+#       - "5778:5778"
+#       - "16686:16686"
+#       - "14268:14268"
+#       - "14250:14250"
+#       - "9411:9411"
+#     environment:
+#       COLLECTOR_ZIPKIN_HOST_PORT: :9411
+#       SPAN_STORAGE_TYPE: memory
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+
+#   # ================================
+#   # TOPIC INITIALIZERS
+#   # ================================
+
+#   kafka-init:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka-init
+#     depends_on:
+#       kafka1:
+#         condition: service_healthy
+#       kafka2:
+#         condition: service_healthy
+#       kafka3:
+#         condition: service_healthy
+#     command: |
+#       bash -c "
+#       echo 'Waiting for Kafka to be ready...'
+#       sleep 30
+#       echo 'Creating topics for 1M users...'
+#       kafka-topics --create --topic user-events --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic auth-events --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic audit-logs --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic notifications --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic cache-events --bootstrap-server kafka1:9092 --partitions 3 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic session-events --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       echo 'Topics created successfully for 1M users'
+#       kafka-topics --list --bootstrap-server kafka1:9092
+#       "
+#     networks:
+#       - auth-network
+#     restart: "no"
+
+#   # ================================
+#   # REDIS EXPORTER
+#   # ================================
+
+#   redis-exporter:
+#     image: oliver006/redis_exporter:latest
+#     container_name: redis-exporter
+#     depends_on:
+#       redis-cluster-init:
+#         condition: service_completed_successfully
+#     ports:
+#       - "9121:9121"
+#     environment:
+#       - REDIS_ADDR=redis://redis-node-1:7001
+#       - REDIS_PASSWORD=${REDIS_PASSWORD:-redis123}
+#       - REDIS_EXPORTER_LOG_FORMAT=json
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 256m
+#           cpus: "0.1"
+
+# networks:
+#   auth-network:
+#     driver: bridge
+#     ipam:
+#       config:
+#         - subnet: 172.20.0.0/16
+
+# # ================================
+# # VOLUMES
+# # ================================
+# volumes:
+#   # Redis volumes
+#   redis_node_1_data:
+#     driver: local
+#   redis_node_2_data:
+#     driver: local
+#   redis_node_3_data:
+#     driver: local
+#   redis_node_4_data:
+#     driver: local
+#   redis_node_5_data:
+#     driver: local
+#   redis_node_6_data:
+#     driver: local
+
+#   # MongoDB volumes
+#   mongodb_data:
+#     driver: local
+#   mongodb_config:
+#     driver: local
+
+#   # Kafka volumes
+#   zookeeper_data:
+#     driver: local
+#   zookeeper_logs:
+#     driver: local
+#   kafka_1_data:
+#     driver: local
+#   kafka_2_data:
+#     driver: local
+#   kafka_3_data:
+#     driver: local
+
+#   # Monitoring volumes
+#   prometheus_data:
+#     driver: local
+#   grafana_data:
+#     driver: local
+
+# services:
+#   # ================================
+#   # REDIS CLUSTER (6 NODES - 3 MASTERS + 3 SLAVES)
+#   # ================================
+
+#   redis-node-1:
+#     image: redis:7.0-alpine
+#     container_name: redis-node-1
+#     hostname: redis-node-1
+#     ports:
+#       - "7001:7001"
+#       - "17001:17001"
+#     command: >
+#       redis-server
+#       --port 7001
+#       --cluster-enabled yes
+#       --cluster-config-file nodes.conf
+#       --cluster-node-timeout 5000
+#       --appendonly yes
+#       --bind 0.0.0.0
+#       --protected-mode no
+#       --cluster-announce-ip redis-node-1
+#       --cluster-announce-port 7001
+#       --cluster-announce-bus-port 17001
+#       --maxmemory 1gb
+#       --maxmemory-policy allkeys-lru
+#       --save 900 1
+#       --save 300 10
+#       --save 60 10000
+#       --requirepass ${REDIS_PASSWORD:-redis123}
+#       --masterauth ${REDIS_PASSWORD:-redis123}
+#     volumes:
+#       - redis_node_1_data:/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1.5g
+#           cpus: "0.5"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "redis-cli",
+#           "-p",
+#           "7001",
+#           "-a",
+#           "${REDIS_PASSWORD:-redis123}",
+#           "ping",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   redis-node-2:
+#     image: redis:7.0-alpine
+#     container_name: redis-node-2
+#     hostname: redis-node-2
+#     ports:
+#       - "7002:7002"
+#       - "17002:17002"
+#     command: >
+#       redis-server
+#       --port 7002
+#       --cluster-enabled yes
+#       --cluster-config-file nodes.conf
+#       --cluster-node-timeout 5000
+#       --appendonly yes
+#       --bind 0.0.0.0
+#       --protected-mode no
+#       --cluster-announce-ip redis-node-2
+#       --cluster-announce-port 7002
+#       --cluster-announce-bus-port 17002
+#       --maxmemory 1gb
+#       --maxmemory-policy allkeys-lru
+#       --save 900 1
+#       --save 300 10
+#       --save 60 10000
+#       --requirepass ${REDIS_PASSWORD:-redis123}
+#       --masterauth ${REDIS_PASSWORD:-redis123}
+#     volumes:
+#       - redis_node_2_data:/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1.5g
+#           cpus: "0.5"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "redis-cli",
+#           "-p",
+#           "7002",
+#           "-a",
+#           "${REDIS_PASSWORD:-redis123}",
+#           "ping",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   redis-node-3:
+#     image: redis:7.0-alpine
+#     container_name: redis-node-3
+#     hostname: redis-node-3
+#     ports:
+#       - "7003:7003"
+#       - "17003:17003"
+#     command: >
+#       redis-server
+#       --port 7003
+#       --cluster-enabled yes
+#       --cluster-config-file nodes.conf
+#       --cluster-node-timeout 5000
+#       --appendonly yes
+#       --bind 0.0.0.0
+#       --protected-mode no
+#       --cluster-announce-ip redis-node-3
+#       --cluster-announce-port 7003
+#       --cluster-announce-bus-port 17003
+#       --maxmemory 1gb
+#       --maxmemory-policy allkeys-lru
+#       --save 900 1
+#       --save 300 10
+#       --save 60 10000
+#       --requirepass ${REDIS_PASSWORD:-redis123}
+#       --masterauth ${REDIS_PASSWORD:-redis123}
+#     volumes:
+#       - redis_node_3_data:/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1.5g
+#           cpus: "0.5"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "redis-cli",
+#           "-p",
+#           "7003",
+#           "-a",
+#           "${REDIS_PASSWORD:-redis123}",
+#           "ping",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   redis-node-4:
+#     image: redis:7.0-alpine
+#     container_name: redis-node-4
+#     hostname: redis-node-4
+#     ports:
+#       - "7004:7004"
+#       - "17004:17004"
+#     command: >
+#       redis-server
+#       --port 7004
+#       --cluster-enabled yes
+#       --cluster-config-file nodes.conf
+#       --cluster-node-timeout 5000
+#       --appendonly yes
+#       --bind 0.0.0.0
+#       --protected-mode no
+#       --cluster-announce-ip redis-node-4
+#       --cluster-announce-port 7004
+#       --cluster-announce-bus-port 17004
+#       --maxmemory 1gb
+#       --maxmemory-policy allkeys-lru
+#       --save 900 1
+#       --save 300 10
+#       --save 60 10000
+#       --requirepass ${REDIS_PASSWORD:-redis123}
+#       --masterauth ${REDIS_PASSWORD:-redis123}
+#     volumes:
+#       - redis_node_4_data:/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1.5g
+#           cpus: "0.5"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "redis-cli",
+#           "-p",
+#           "7004",
+#           "-a",
+#           "${REDIS_PASSWORD:-redis123}",
+#           "ping",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   redis-node-5:
+#     image: redis:7.0-alpine
+#     container_name: redis-node-5
+#     hostname: redis-node-5
+#     ports:
+#       - "7005:7005"
+#       - "17005:17005"
+#     command: >
+#       redis-server
+#       --port 7005
+#       --cluster-enabled yes
+#       --cluster-config-file nodes.conf
+#       --cluster-node-timeout 5000
+#       --appendonly yes
+#       --bind 0.0.0.0
+#       --protected-mode no
+#       --cluster-announce-ip redis-node-5
+#       --cluster-announce-port 7005
+#       --cluster-announce-bus-port 17005
+#       --maxmemory 1gb
+#       --maxmemory-policy allkeys-lru
+#       --save 900 1
+#       --save 300 10
+#       --save 60 10000
+#       --requirepass ${REDIS_PASSWORD:-redis123}
+#       --masterauth ${REDIS_PASSWORD:-redis123}
+#     volumes:
+#       - redis_node_5_data:/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1.5g
+#           cpus: "0.5"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "redis-cli",
+#           "-p",
+#           "7005",
+#           "-a",
+#           "${REDIS_PASSWORD:-redis123}",
+#           "ping",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   redis-node-6:
+#     image: redis:7.0-alpine
+#     container_name: redis-node-6
+#     hostname: redis-node-6
+#     ports:
+#       - "7006:7006"
+#       - "17006:17006"
+#     command: >
+#       redis-server
+#       --port 7006
+#       --cluster-enabled yes
+#       --cluster-config-file nodes.conf
+#       --cluster-node-timeout 5000
+#       --appendonly yes
+#       --bind 0.0.0.0
+#       --protected-mode no
+#       --cluster-announce-ip redis-node-6
+#       --cluster-announce-port 7006
+#       --cluster-announce-bus-port 17006
+#       --maxmemory 1gb
+#       --maxmemory-policy allkeys-lru
+#       --save 900 1
+#       --save 300 10
+#       --save 60 10000
+#       --requirepass ${REDIS_PASSWORD:-redis123}
+#       --masterauth ${REDIS_PASSWORD:-redis123}
+#     volumes:
+#       - redis_node_6_data:/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1.5g
+#           cpus: "0.5"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "redis-cli",
+#           "-p",
+#           "7006",
+#           "-a",
+#           "${REDIS_PASSWORD:-redis123}",
+#           "ping",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   # ================================
+#   # REDIS CLUSTER INITIALIZER
+#   # ================================
+
+#   redis-cluster-init:
+#     image: redis:7.0-alpine
+#     container_name: redis-cluster-init
+#     depends_on:
+#       redis-node-1:
+#         condition: service_healthy
+#       redis-node-2:
+#         condition: service_healthy
+#       redis-node-3:
+#         condition: service_healthy
+#       redis-node-4:
+#         condition: service_healthy
+#       redis-node-5:
+#         condition: service_healthy
+#       redis-node-6:
+#         condition: service_healthy
+#     command:
+#       - /bin/sh
+#       - -c
+#       - |
+#         echo "Waiting for Redis nodes to be ready..."
+#         sleep 10
+#         echo "Creating Redis cluster for 1M users..."
+#         redis-cli -a ${REDIS_PASSWORD:-redis123} --cluster create \
+#           redis-node-1:7001 \
+#           redis-node-2:7002 \
+#           redis-node-3:7003 \
+#           redis-node-4:7004 \
+#           redis-node-5:7005 \
+#           redis-node-6:7006 \
+#           --cluster-replicas 1 \
+#           --cluster-yes
+#         echo "Redis cluster created successfully!"
+#         echo "Cluster Info:"
+#         redis-cli -h redis-node-1 -p 7001 -a ${REDIS_PASSWORD:-redis123} cluster info
+#         echo "Cluster Nodes:"
+#         redis-cli -h redis-node-1 -p 7001 -a ${REDIS_PASSWORD:-redis123} cluster nodes
+#     networks:
+#       - auth-network
+#     restart: "no"
+
+#   # ================================
+#   # REDIS COMMANDER (MANAGEMENT UI)
+#   # ================================
+
+#   redis-commander:
+#     image: rediscommander/redis-commander:latest
+#     container_name: redis-commander
+#     depends_on:
+#       redis-cluster-init:
+#         condition: service_completed_successfully
+#     ports:
+#       - "8082:8081"
+#     environment:
+#       - REDIS_HOSTS=cluster:redis-node-1:7001:0:${REDIS_PASSWORD:-redis123}
+#       - HTTP_USER=admin
+#       - HTTP_PASSWORD=${REDIS_COMMANDER_PASSWORD:-admin123}
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 512m
+#           cpus: "0.25"
+
+#   # ================================
+#   # MAIN AUTH SERVICE
+#   # ================================
+
+#   auth-service:
+#     build:
+#       context: .
+#       dockerfile: Dockerfile
+#     container_name: auth-service-phase3
+#     ports:
+#       - "3000:3000"
+#       - "9090:9090"
+#     environment:
+#       - NODE_ENV=development
+#       - PORT=3000
+#       - JWT_SECRET=${JWT_SECRET:-your-jwt-secret-here}
+#       - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-your-refresh-secret-here}
+#       - MONGODB_URI=mongodb://mongodb:27017/authdb
+#       - REDIS_NODES=[{"host":"redis-node-1","port":7001},{"host":"redis-node-2","port":7002},{"host":"redis-node-3","port":7003},{"host":"redis-node-4","port":7004},{"host":"redis-node-5","port":7005},{"host":"redis-node-6","port":7006}]
+#       - REDIS_PASSWORD=${REDIS_PASSWORD:-redis123}
+#       - REDIS_CLUSTER_MODE=true
+#       - KAFKA_BROKERS=kafka1:9092,kafka2:9093,kafka3:9094
+#       - KAFKA_CLIENT_ID=auth-service
+#       - KAFKA_GROUP_ID=auth-service-group
+#       - LOG_LEVEL=debug
+#       - JAEGER_ENDPOINT=http://jaeger:14268/api/traces
+#       - JAEGER_SERVICE_NAME=auth-service
+#     depends_on:
+#       mongodb:
+#         condition: service_started
+#       redis-cluster-init:
+#         condition: service_completed_successfully
+#       kafka1:
+#         condition: service_healthy
+#       kafka2:
+#         condition: service_healthy
+#       kafka3:
+#         condition: service_healthy
+#     volumes:
+#       - ./logs:/app/logs
+#       - ./src:/app/src:ro
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#     healthcheck:
+#       test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 60s
+
+#   # ================================
+#   # MONGODB
+#   # ================================
+
+#   mongodb:
+#     image: mongo:7.0
+#     container_name: mongodb
+#     ports:
+#       - "27017:27017"
+#     environment:
+#       MONGO_INITDB_DATABASE: authdb
+#       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-admin}
+#       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-password123}
+#     volumes:
+#       - mongodb_data:/data/db
+#       - mongodb_config:/data/configdb
+#       - ./init-scripts:/docker-entrypoint-initdb.d:ro
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#     healthcheck:
+#       test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 40s
+
+#   # ================================
+#   # KAFKA CLUSTER
+#   # ================================
+
+#   zookeeper:
+#     image: confluentinc/cp-zookeeper:7.5.0
+#     container_name: zookeeper
+#     ports:
+#       - "2181:2181"
+#     environment:
+#       ZOOKEEPER_CLIENT_PORT: 2181
+#       ZOOKEEPER_TICK_TIME: 2000
+#       ZOOKEEPER_INIT_LIMIT: 10
+#       ZOOKEEPER_SYNC_LIMIT: 5
+#       ZOOKEEPER_MAX_CLIENT_CNXNS: 60
+#     volumes:
+#       - zookeeper_data:/var/lib/zookeeper/data
+#       - zookeeper_logs:/var/lib/zookeeper/log
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1g
+#           cpus: "0.5"
+#     healthcheck:
+#       test: ["CMD", "nc", "-z", "localhost", "2181"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   kafka1:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka1
+#     depends_on:
+#       zookeeper:
+#         condition: service_healthy
+#     ports:
+#       - "9092:9092"
+#       - "19092:19092"
+#     environment:
+#       KAFKA_BROKER_ID: 1
+#       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+#       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka1:9092,PLAINTEXT_HOST://localhost:19092
+#       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+#       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+#       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+#       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+#       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+#       KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+#       KAFKA_MIN_INSYNC_REPLICAS: 2
+#       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+#       KAFKA_NUM_PARTITIONS: 6
+#       KAFKA_COMPRESSION_TYPE: snappy
+#       KAFKA_HEAP_OPTS: "-Xmx1g -Xms1g"
+#     volumes:
+#       - kafka_1_data:/var/lib/kafka/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "kafka-broker-api-versions",
+#           "--bootstrap-server",
+#           "localhost:9092",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 60s
+
+#   kafka2:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka2
+#     depends_on:
+#       zookeeper:
+#         condition: service_healthy
+#     ports:
+#       - "9093:9093"
+#       - "19093:19093"
+#     environment:
+#       KAFKA_BROKER_ID: 2
+#       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+#       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka2:9093,PLAINTEXT_HOST://localhost:19093
+#       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+#       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+#       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+#       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+#       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+#       KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+#       KAFKA_MIN_INSYNC_REPLICAS: 2
+#       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+#       KAFKA_NUM_PARTITIONS: 6
+#       KAFKA_COMPRESSION_TYPE: snappy
+#       KAFKA_HEAP_OPTS: "-Xmx1g -Xms1g"
+#     volumes:
+#       - kafka_2_data:/var/lib/kafka/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "kafka-broker-api-versions",
+#           "--bootstrap-server",
+#           "localhost:9093",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 60s
+
+#   kafka3:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka3
+#     depends_on:
+#       zookeeper:
+#         condition: service_healthy
+#     ports:
+#       - "9094:9094"
+#       - "19094:19094"
+#     environment:
+#       KAFKA_BROKER_ID: 3
+#       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+#       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka3:9094,PLAINTEXT_HOST://localhost:19094
+#       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+#       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+#       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+#       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+#       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+#       KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+#       KAFKA_MIN_INSYNC_REPLICAS: 2
+#       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+#       KAFKA_NUM_PARTITIONS: 6
+#       KAFKA_COMPRESSION_TYPE: snappy
+#       KAFKA_HEAP_OPTS: "-Xmx1g -Xms1g"
+#     volumes:
+#       - kafka_3_data:/var/lib/kafka/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "kafka-broker-api-versions",
+#           "--bootstrap-server",
+#           "localhost:9094",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 60s
+
+#   # ================================
+#   # SCHEMA REGISTRY
+#   # ================================
+
+#   schema-registry:
+#     image: confluentinc/cp-schema-registry:7.5.0
+#     container_name: schema-registry
+#     depends_on:
+#       kafka1:
+#         condition: service_healthy
+#       kafka2:
+#         condition: service_healthy
+#       kafka3:
+#         condition: service_healthy
+#     ports:
+#       - "8081:8081"
+#     environment:
+#       SCHEMA_REGISTRY_HOST_NAME: schema-registry
+#       SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka1:9092,kafka2:9093,kafka3:9094
+#       SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+#       SCHEMA_REGISTRY_KAFKASTORE_TOPIC_REPLICATION_FACTOR: 3
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1g
+#           cpus: "0.5"
+#     healthcheck:
+#       test: ["CMD", "curl", "-f", "http://localhost:8081/subjects"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 40s
+
+#   # ================================
+#   # KAFKA UI
+#   # ================================
+
+#   kafka-ui:
+#     image: provectuslabs/kafka-ui:latest
+#     container_name: kafka-ui
+#     depends_on:
+#       kafka1:
+#         condition: service_healthy
+#       kafka2:
+#         condition: service_healthy
+#       kafka3:
+#         condition: service_healthy
+#       schema-registry:
+#         condition: service_healthy
+#     ports:
+#       - "8080:8080"
+#     environment:
+#       KAFKA_CLUSTERS_0_NAME: auth-cluster
+#       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka1:9092,kafka2:9093,kafka3:9094
+#       KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+#       KAFKA_CLUSTERS_0_SCHEMAREGISTRY: http://schema-registry:8081
+#       DYNAMIC_CONFIG_ENABLED: "true"
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+
+#   # ================================
+#   # MONITORING STACK
+#   # ================================
+
+#   prometheus:
+#     image: prom/prometheus:latest
+#     container_name: prometheus
+#     command:
+#       - "--config.file=/etc/prometheus/prometheus.yml"
+#       - "--storage.tsdb.path=/prometheus"
+#       - "--web.console.libraries=/usr/share/prometheus/console_libraries"
+#       - "--web.console.templates=/usr/share/prometheus/consoles"
+#       - "--storage.tsdb.retention.time=30d"
+#       - "--web.enable-lifecycle"
+#     ports:
+#       - "9091:9090"
+#     volumes:
+#       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+#       - prometheus_data:/prometheus
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+
+#   grafana:
+#     image: grafana/grafana:latest
+#     container_name: grafana
+#     ports:
+#       - "3001:3000"
+#     environment:
+#       - GF_SECURITY_ADMIN_USER=${GRAFANA_USER:-admin}
+#       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin123}
+#       - GF_USERS_ALLOW_SIGN_UP=false
+#     volumes:
+#       - grafana_data:/var/lib/grafana
+#       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+#       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1g
+#           cpus: "0.5"
+
+#   jaeger:
+#     image: jaegertracing/all-in-one:1.49
+#     container_name: jaeger
+#     ports:
+#       - "5775:5775/udp"
+#       - "6831:6831/udp"
+#       - "6832:6832/udp"
+#       - "5778:5778"
+#       - "16686:16686"
+#       - "14268:14268"
+#       - "14250:14250"
+#       - "9411:9411"
+#     environment:
+#       COLLECTOR_ZIPKIN_HOST_PORT: :9411
+#       SPAN_STORAGE_TYPE: memory
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+
+#   # ================================
+#   # TOPIC INITIALIZERS
+#   # ================================
+
+#   kafka-init:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka-init
+#     depends_on:
+#       kafka1:
+#         condition: service_healthy
+#       kafka2:
+#         condition: service_healthy
+#       kafka3:
+#         condition: service_healthy
+#     command: |
+#       bash -c "
+#       echo 'Waiting for Kafka to be ready...'
+#       sleep 30
+#       echo 'Creating topics for 1M users...'
+#       kafka-topics --create --topic user-events --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic auth-events --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic audit-logs --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic notifications --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic cache-events --bootstrap-server kafka1:9092 --partitions 3 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic session-events --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       echo 'Topics created successfully for 1M users'
+#       kafka-topics --list --bootstrap-server kafka1:9092
+#       "
+#     networks:
+#       - auth-network
+#     restart: "no"
+
+#   # ================================
+#   # REDIS EXPORTER
+#   # ================================
+
+#   redis-exporter:
+#     image: oliver006/redis_exporter:latest
+#     container_name: redis-exporter
+#     depends_on:
+#       redis-cluster-init:
+#         condition: service_completed_successfully
+#     ports:
+#       - "9121:9121"
+#     environment:
+#       - REDIS_ADDR=redis://redis-node-1:7001
+#       - REDIS_PASSWORD=${REDIS_PASSWORD:-redis123}
+#       - REDIS_EXPORTER_LOG_FORMAT=json
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 256m
+#           cpus: "0.1"
+
+# networks:
+#   auth-network:
+#     driver: bridge
+#     ipam:
+#       config:
+#         - subnet: 172.20.0.0/16
+
+# # ================================
+# # VOLUMES
+# # ================================
+# volumes:
+#   # Redis volumes
+#   redis_node_1_data:
+#     driver: local
+#   redis_node_2_data:
+#     driver: local
+#   redis_node_3_data:
+#     driver: local
+#   redis_node_4_data:
+#     driver: local
+#   redis_node_5_data:
+#     driver: local
+#   redis_node_6_data:
+#     driver: local
+
+#   # MongoDB volumes
+#   mongodb_data:
+#     driver: local
+#   mongodb_config:
+#     driver: local
+
+#   # Kafka volumes
+#   zookeeper_data:
+#     driver: local
+#   zookeeper_logs:
+#     driver: local
+#   kafka_1_data:
+#     driver: local
+#   kafka_2_data:
+#     driver: local
+#   kafka_3_data:
+#     driver: local
+
+#   # Monitoring volumes
+#   prometheus_data:
+#     driver: local
+#   grafana_data:
+#     driver: local
+
+# services:
+#   # ================================
+#   # REDIS CLUSTER (6 NODES - 3 MASTERS + 3 SLAVES)
+#   # ================================
+
+#   redis-node-1:
+#     image: redis:7.0-alpine
+#     container_name: redis-node-1
+#     hostname: redis-node-1
+#     ports:
+#       - "7001:7001"
+#       - "17001:17001"
+#     command: >
+#       redis-server
+#       --port 7001
+#       --cluster-enabled yes
+#       --cluster-config-file nodes.conf
+#       --cluster-node-timeout 5000
+#       --appendonly yes
+#       --bind 0.0.0.0
+#       --protected-mode no
+#       --cluster-announce-ip 127.0.0.1
+#       --cluster-announce-port 7001
+#       --cluster-announce-bus-port 17001
+#       --maxmemory 1gb
+#       --maxmemory-policy allkeys-lru
+#       --save 900 1
+#       --save 300 10
+#       --save 60 10000
+#       --requirepass ${REDIS_PASSWORD:-redis123}
+#       --masterauth ${REDIS_PASSWORD:-redis123}
+#     volumes:
+#       - redis_node_1_data:/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1.5g
+#           cpus: "0.5"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "redis-cli",
+#           "-p",
+#           "7001",
+#           "-a",
+#           "${REDIS_PASSWORD:-redis123}",
+#           "ping",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   redis-node-2:
+#     image: redis:7.0-alpine
+#     container_name: redis-node-2
+#     hostname: redis-node-2
+#     ports:
+#       - "7002:7002"
+#       - "17002:17002"
+#     command: >
+#       redis-server
+#       --port 7002
+#       --cluster-enabled yes
+#       --cluster-config-file nodes.conf
+#       --cluster-node-timeout 5000
+#       --appendonly yes
+#       --bind 0.0.0.0
+#       --protected-mode no
+#       --cluster-announce-ip 127.0.0.1
+#       --cluster-announce-port 7002
+#       --cluster-announce-bus-port 17002
+#       --maxmemory 1gb
+#       --maxmemory-policy allkeys-lru
+#       --save 900 1
+#       --save 300 10
+#       --save 60 10000
+#       --requirepass ${REDIS_PASSWORD:-redis123}
+#       --masterauth ${REDIS_PASSWORD:-redis123}
+#     volumes:
+#       - redis_node_2_data:/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1.5g
+#           cpus: "0.5"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "redis-cli",
+#           "-p",
+#           "7002",
+#           "-a",
+#           "${REDIS_PASSWORD:-redis123}",
+#           "ping",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   redis-node-3:
+#     image: redis:7.0-alpine
+#     container_name: redis-node-3
+#     hostname: redis-node-3
+#     ports:
+#       - "7003:7003"
+#       - "17003:17003"
+#     command: >
+#       redis-server
+#       --port 7003
+#       --cluster-enabled yes
+#       --cluster-config-file nodes.conf
+#       --cluster-node-timeout 5000
+#       --appendonly yes
+#       --bind 0.0.0.0
+#       --protected-mode no
+#       --cluster-announce-ip 127.0.0.1
+#       --cluster-announce-port 7003
+#       --cluster-announce-bus-port 17003
+#       --maxmemory 1gb
+#       --maxmemory-policy allkeys-lru
+#       --save 900 1
+#       --save 300 10
+#       --save 60 10000
+#       --requirepass ${REDIS_PASSWORD:-redis123}
+#       --masterauth ${REDIS_PASSWORD:-redis123}
+#     volumes:
+#       - redis_node_3_data:/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1.5g
+#           cpus: "0.5"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "redis-cli",
+#           "-p",
+#           "7003",
+#           "-a",
+#           "${REDIS_PASSWORD:-redis123}",
+#           "ping",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   redis-node-4:
+#     image: redis:7.0-alpine
+#     container_name: redis-node-4
+#     hostname: redis-node-4
+#     ports:
+#       - "7004:7004"
+#       - "17004:17004"
+#     command: >
+#       redis-server
+#       --port 7004
+#       --cluster-enabled yes
+#       --cluster-config-file nodes.conf
+#       --cluster-node-timeout 5000
+#       --appendonly yes
+#       --bind 0.0.0.0
+#       --protected-mode no
+#       --cluster-announce-ip 127.0.0.1
+#       --cluster-announce-port 7004
+#       --cluster-announce-bus-port 17004
+#       --maxmemory 1gb
+#       --maxmemory-policy allkeys-lru
+#       --save 900 1
+#       --save 300 10
+#       --save 60 10000
+#       --requirepass ${REDIS_PASSWORD:-redis123}
+#       --masterauth ${REDIS_PASSWORD:-redis123}
+#     volumes:
+#       - redis_node_4_data:/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1.5g
+#           cpus: "0.5"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "redis-cli",
+#           "-p",
+#           "7004",
+#           "-a",
+#           "${REDIS_PASSWORD:-redis123}",
+#           "ping",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   redis-node-5:
+#     image: redis:7.0-alpine
+#     container_name: redis-node-5
+#     hostname: redis-node-5
+#     ports:
+#       - "7005:7005"
+#       - "17005:17005"
+#     command: >
+#       redis-server
+#       --port 7005
+#       --cluster-enabled yes
+#       --cluster-config-file nodes.conf
+#       --cluster-node-timeout 5000
+#       --appendonly yes
+#       --bind 0.0.0.0
+#       --protected-mode no
+#       --cluster-announce-ip 127.0.0.1
+#       --cluster-announce-port 7005
+#       --cluster-announce-bus-port 17005
+#       --maxmemory 1gb
+#       --maxmemory-policy allkeys-lru
+#       --save 900 1
+#       --save 300 10
+#       --save 60 10000
+#       --requirepass ${REDIS_PASSWORD:-redis123}
+#       --masterauth ${REDIS_PASSWORD:-redis123}
+#     volumes:
+#       - redis_node_5_data:/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1.5g
+#           cpus: "0.5"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "redis-cli",
+#           "-p",
+#           "7005",
+#           "-a",
+#           "${REDIS_PASSWORD:-redis123}",
+#           "ping",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   redis-node-6:
+#     image: redis:7.0-alpine
+#     container_name: redis-node-6
+#     hostname: redis-node-6
+#     ports:
+#       - "7006:7006"
+#       - "17006:17006"
+#     command: >
+#       redis-server
+#       --port 7006
+#       --cluster-enabled yes
+#       --cluster-config-file nodes.conf
+#       --cluster-node-timeout 5000
+#       --appendonly yes
+#       --bind 0.0.0.0
+#       --protected-mode no
+#       --cluster-announce-ip 127.0.0.1
+#       --cluster-announce-port 7006
+#       --cluster-announce-bus-port 17006
+#       --maxmemory 1gb
+#       --maxmemory-policy allkeys-lru
+#       --save 900 1
+#       --save 300 10
+#       --save 60 10000
+#       --requirepass ${REDIS_PASSWORD:-redis123}
+#       --masterauth ${REDIS_PASSWORD:-redis123}
+#     volumes:
+#       - redis_node_6_data:/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1.5g
+#           cpus: "0.5"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "redis-cli",
+#           "-p",
+#           "7006",
+#           "-a",
+#           "${REDIS_PASSWORD:-redis123}",
+#           "ping",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   # ================================
+#   # REDIS CLUSTER INITIALIZER
+#   # ================================
+
+#   # ================================
+#   # REDIS CLUSTER INITIALIZER (FIXED)
+#   # ================================
+
+#   redis-cluster-init:
+#     image: redis:7.0-alpine
+#     container_name: redis-cluster-init
+#     depends_on:
+#       redis-node-1:
+#         condition: service_healthy
+#       redis-node-2:
+#         condition: service_healthy
+#       redis-node-3:
+#         condition: service_healthy
+#       redis-node-4:
+#         condition: service_healthy
+#       redis-node-5:
+#         condition: service_healthy
+#       redis-node-6:
+#         condition: service_healthy
+#     command:
+#       - /bin/sh
+#       - -c
+#       - |
+#         echo "🚀 Waiting for all Redis nodes to be ready..."
+#         sleep 15
+
+#         echo "🧹 Cleaning any existing cluster configuration..."
+
+#         # Reset each node individually
+#         redis-cli -h redis-node-1 -p 7001 -a ${REDIS_PASSWORD:-redis123} --no-auth-warning FLUSHALL || true
+#         redis-cli -h redis-node-2 -p 7002 -a ${REDIS_PASSWORD:-redis123} --no-auth-warning FLUSHALL || true
+#         redis-cli -h redis-node-3 -p 7003 -a ${REDIS_PASSWORD:-redis123} --no-auth-warning FLUSHALL || true
+#         redis-cli -h redis-node-4 -p 7004 -a ${REDIS_PASSWORD:-redis123} --no-auth-warning FLUSHALL || true
+#         redis-cli -h redis-node-5 -p 7005 -a ${REDIS_PASSWORD:-redis123} --no-auth-warning FLUSHALL || true
+#         redis-cli -h redis-node-6 -p 7006 -a ${REDIS_PASSWORD:-redis123} --no-auth-warning FLUSHALL || true
+
+#         redis-cli -h redis-node-1 -p 7001 -a ${REDIS_PASSWORD:-redis123} --no-auth-warning CLUSTER RESET HARD || true
+#         redis-cli -h redis-node-2 -p 7002 -a ${REDIS_PASSWORD:-redis123} --no-auth-warning CLUSTER RESET HARD || true
+#         redis-cli -h redis-node-3 -p 7003 -a ${REDIS_PASSWORD:-redis123} --no-auth-warning CLUSTER RESET HARD || true
+#         redis-cli -h redis-node-4 -p 7004 -a ${REDIS_PASSWORD:-redis123} --no-auth-warning CLUSTER RESET HARD || true
+#         redis-cli -h redis-node-5 -p 7005 -a ${REDIS_PASSWORD:-redis123} --no-auth-warning CLUSTER RESET HARD || true
+#         redis-cli -h redis-node-6 -p 7006 -a ${REDIS_PASSWORD:-redis123} --no-auth-warning CLUSTER RESET HARD || true
+
+#         echo "⏳ Waiting for nodes to restart after reset..."
+#         sleep 10
+
+#         echo "🔗 Creating Redis cluster for 1M users..."
+#         echo "📊 Nodes: redis-node-1:7001 redis-node-2:7002 redis-node-3:7003 redis-node-4:7004 redis-node-5:7005 redis-node-6:7006"
+
+#         # Create cluster with explicit node IPs
+#         redis-cli -a ${REDIS_PASSWORD:-redis123} --no-auth-warning --cluster create \
+#           redis-node-1:7001 \
+#           redis-node-2:7002 \
+#           redis-node-3:7003 \
+#           redis-node-4:7004 \
+#           redis-node-5:7005 \
+#           redis-node-6:7006 \
+#           --cluster-replicas 1 \
+#           --cluster-yes
+
+#         echo "✅ Cluster creation completed!"
+
+#         # Wait a bit for cluster to stabilize
+#         sleep 5
+
+#         echo "📋 Cluster Status Check:"
+#         redis-cli -h redis-node-1 -p 7001 -a ${REDIS_PASSWORD:-redis123} --no-auth-warning cluster info
+
+#         echo "📋 Cluster Nodes:"
+#         redis-cli -h redis-node-1 -p 7001 -a ${REDIS_PASSWORD:-redis123} --no-auth-warning cluster nodes
+
+#         echo "🎯 Cluster setup completed for 1M users!"
+
+#         # Verify all 16384 slots are assigned
+#         SLOTS=$(redis-cli -h redis-node-1 -p 7001 -a ${REDIS_PASSWORD:-redis123} --no-auth-warning cluster info | grep cluster_slots_assigned | cut -d: -f2)
+#         if [ "$SLOTS" = "16384" ]; then
+#           echo "✅ All 16384 slots properly assigned"
+#         else
+#           echo "❌ Only $SLOTS slots assigned, expected 16384"
+#           exit 1
+#         fi
+
+#         # Test cluster with a simple key
+#         redis-cli -h redis-node-1 -p 7001 -a ${REDIS_PASSWORD:-redis123} --no-auth-warning set test_key "cluster_working"
+#         RESULT=$(redis-cli -h redis-node-1 -p 7001 -a ${REDIS_PASSWORD:-redis123} --no-auth-warning get test_key)
+
+#         if [ "$RESULT" = "cluster_working" ]; then
+#           echo "✅ Cluster is functional and ready for 1M users!"
+#         else
+#           echo "❌ Cluster test failed"
+#           exit 1
+#         fi
+
+#     networks:
+#       - auth-network
+#     restart: "no"# Start everything fresh
+# # docker-compose up -d
+
+# # Monitor the cluster initialization
+# # docker logs -f redis-cluster-init
+
+#   # ================================
+#   # REDIS COMMANDER (MANAGEMENT UI)
+#   # ================================
+
+#   redis-commander:
+#     image: rediscommander/redis-commander:latest
+#     container_name: redis-commander
+#     depends_on:
+#       redis-cluster-init:
+#         condition: service_completed_successfully
+#     ports:
+#       - "8082:8081"
+#     environment:
+#       - REDIS_HOSTS=cluster:redis-node-1:7001:0:${REDIS_PASSWORD:-redis123}
+#       - HTTP_USER=admin
+#       - HTTP_PASSWORD=${REDIS_COMMANDER_PASSWORD:-admin123}
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 512m
+#           cpus: "0.25"
+
+#   # ================================
+#   # MONGODB
+#   # ================================
+
+#   mongodb:
+#     image: mongo:7.0
+#     container_name: mongodb
+#     ports:
+#       - "27017:27017"
+#     environment:
+#       MONGO_INITDB_DATABASE: authdb
+#       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-admin}
+#       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-password123}
+#     volumes:
+#       - mongodb_data:/data/db
+#       - mongodb_config:/data/configdb
+#       - ./init-scripts:/docker-entrypoint-initdb.d:ro
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#     healthcheck:
+#       test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 40s
+
+#   # ================================
+#   # KAFKA CLUSTER
+#   # ================================
+
+#   zookeeper:
+#     image: confluentinc/cp-zookeeper:7.5.0
+#     container_name: zookeeper
+#     ports:
+#       - "2181:2181"
+#     environment:
+#       ZOOKEEPER_CLIENT_PORT: 2181
+#       ZOOKEEPER_TICK_TIME: 2000
+#       ZOOKEEPER_INIT_LIMIT: 10
+#       ZOOKEEPER_SYNC_LIMIT: 5
+#       ZOOKEEPER_MAX_CLIENT_CNXNS: 60
+#     volumes:
+#       - zookeeper_data:/var/lib/zookeeper/data
+#       - zookeeper_logs:/var/lib/zookeeper/log
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1g
+#           cpus: "0.5"
+#     healthcheck:
+#       test: ["CMD", "nc", "-z", "localhost", "2181"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   kafka1:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka1
+#     depends_on:
+#       zookeeper:
+#         condition: service_healthy
+#     ports:
+#       - "9092:9092"
+#       - "19092:19092"
+#     environment:
+#       KAFKA_BROKER_ID: 1
+#       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+#       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka1:9092,PLAINTEXT_HOST://localhost:19092
+#       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+#       KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_HOST://0.0.0.0:19092
+#       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+#       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+#       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+#       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+#       KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+#       KAFKA_MIN_INSYNC_REPLICAS: 2
+#       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+#       KAFKA_NUM_PARTITIONS: 6
+#       KAFKA_COMPRESSION_TYPE: snappy
+#       KAFKA_HEAP_OPTS: "-Xmx1g -Xms1g"
+#     volumes:
+#       - kafka_1_data:/var/lib/kafka/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "kafka-broker-api-versions",
+#           "--bootstrap-server",
+#           "localhost:9092",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 60s
+
+#   kafka2:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka2
+#     depends_on:
+#       zookeeper:
+#         condition: service_healthy
+#     ports:
+#       - "9093:9093"
+#       - "19093:19093"
+#     environment:
+#       KAFKA_BROKER_ID: 2
+#       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+#       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka2:9093,PLAINTEXT_HOST://localhost:19093
+#       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+#       KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9093,PLAINTEXT_HOST://0.0.0.0:19093
+#       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+#       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+#       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+#       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+#       KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+#       KAFKA_MIN_INSYNC_REPLICAS: 2
+#       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+#       KAFKA_NUM_PARTITIONS: 6
+#       KAFKA_COMPRESSION_TYPE: snappy
+#       KAFKA_HEAP_OPTS: "-Xmx1g -Xms1g"
+#     volumes:
+#       - kafka_2_data:/var/lib/kafka/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "kafka-broker-api-versions",
+#           "--bootstrap-server",
+#           "localhost:9093",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 60s
+
+#   kafka3:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka3
+#     depends_on:
+#       zookeeper:
+#         condition: service_healthy
+#     ports:
+#       - "9094:9094"
+#       - "19094:19094"
+#     environment:
+#       KAFKA_BROKER_ID: 3
+#       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+#       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka3:9094,PLAINTEXT_HOST://localhost:19094
+#       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+#       KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9094,PLAINTEXT_HOST://0.0.0.0:19094
+#       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+#       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+#       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+#       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+#       KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+#       KAFKA_MIN_INSYNC_REPLICAS: 2
+#       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+#       KAFKA_NUM_PARTITIONS: 6
+#       KAFKA_COMPRESSION_TYPE: snappy
+#       KAFKA_HEAP_OPTS: "-Xmx1g -Xms1g"
+#     volumes:
+#       - kafka_3_data:/var/lib/kafka/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "kafka-broker-api-versions",
+#           "--bootstrap-server",
+#           "localhost:9094",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 60s
+
+#   # ================================
+#   # SCHEMA REGISTRY
+#   # ================================
+
+#   schema-registry:
+#     image: confluentinc/cp-schema-registry:7.5.0
+#     container_name: schema-registry
+#     depends_on:
+#       kafka1:
+#         condition: service_healthy
+#       kafka2:
+#         condition: service_healthy
+#       kafka3:
+#         condition: service_healthy
+#     ports:
+#       - "8081:8081"
+#     environment:
+#       SCHEMA_REGISTRY_HOST_NAME: schema-registry
+#       SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka1:9092,kafka2:9093,kafka3:9094
+#       SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+#       SCHEMA_REGISTRY_KAFKASTORE_TOPIC_REPLICATION_FACTOR: 3
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1g
+#           cpus: "0.5"
+#     healthcheck:
+#       test: ["CMD", "curl", "-f", "http://localhost:8081/subjects"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 40s
+
+#   # ================================
+#   # KAFKA UI
+#   # ================================
+
+#   kafka-ui:
+#     image: provectuslabs/kafka-ui:latest
+#     container_name: kafka-ui
+#     depends_on:
+#       kafka1:
+#         condition: service_healthy
+#       kafka2:
+#         condition: service_healthy
+#       kafka3:
+#         condition: service_healthy
+#       schema-registry:
+#         condition: service_healthy
+#     ports:
+#       - "8080:8080"
+#     environment:
+#       KAFKA_CLUSTERS_0_NAME: auth-cluster
+#       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka1:9092,kafka2:9093,kafka3:9094
+#       KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+#       KAFKA_CLUSTERS_0_SCHEMAREGISTRY: http://schema-registry:8081
+#       DYNAMIC_CONFIG_ENABLED: "true"
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+
+#   # ================================
+#   # MONITORING STACK
+#   # ================================
+
+#   prometheus:
+#     image: prom/prometheus:latest
+#     container_name: prometheus
+#     command:
+#       - "--config.file=/etc/prometheus/prometheus.yml"
+#       - "--storage.tsdb.path=/prometheus"
+#       - "--web.console.libraries=/usr/share/prometheus/console_libraries"
+#       - "--web.console.templates=/usr/share/prometheus/consoles"
+#       - "--storage.tsdb.retention.time=30d"
+#       - "--web.enable-lifecycle"
+#     ports:
+#       - "9091:9090"
+#     volumes:
+#       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+#       - prometheus_data:/prometheus
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+
+#   grafana:
+#     image: grafana/grafana:latest
+#     container_name: grafana
+#     ports:
+#       - "3001:3000"
+#     environment:
+#       - GF_SECURITY_ADMIN_USER=${GRAFANA_USER:-admin}
+#       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin123}
+#       - GF_USERS_ALLOW_SIGN_UP=false
+#     volumes:
+#       - grafana_data:/var/lib/grafana
+#       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+#       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1g
+#           cpus: "0.5"
+
+#   jaeger:
+#     image: jaegertracing/all-in-one:1.49
+#     container_name: jaeger
+#     ports:
+#       - "5775:5775/udp"
+#       - "6831:6831/udp"
+#       - "6832:6832/udp"
+#       - "5778:5778"
+#       - "16686:16686"
+#       - "14268:14268"
+#       - "14250:14250"
+#       - "9411:9411"
+#     environment:
+#       COLLECTOR_ZIPKIN_HOST_PORT: :9411
+#       SPAN_STORAGE_TYPE: memory
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+
+#   # ================================
+#   # TOPIC INITIALIZERS
+#   # ================================
+
+#   kafka-init:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka-init
+#     depends_on:
+#       kafka1:
+#         condition: service_healthy
+#       kafka2:
+#         condition: service_healthy
+#       kafka3:
+#         condition: service_healthy
+#     command: |
+#       bash -c "
+#       echo 'Waiting for Kafka to be ready...'
+#       sleep 30
+#       echo 'Creating topics for 1M users...'
+#       kafka-topics --create --topic user-events --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic auth-events --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic audit-logs --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic notifications --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic cache-events --bootstrap-server kafka1:9092 --partitions 3 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic session-events --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       echo 'Topics created successfully for 1M users'
+#       kafka-topics --list --bootstrap-server kafka1:9092
+#       "
+#     networks:
+#       - auth-network
+#     restart: "no"
+
+#   # ================================
+#   # REDIS EXPORTER
+#   # ================================
+
+#   redis-exporter:
+#     image: oliver006/redis_exporter:latest
+#     container_name: redis-exporter
+#     depends_on:
+#       redis-cluster-init:
+#         condition: service_completed_successfully
+#     ports:
+#       - "9121:9121"
+#     environment:
+#       - REDIS_ADDR=redis://redis-node-1:7001
+#       - REDIS_PASSWORD=${REDIS_PASSWORD:-redis123}
+#       - REDIS_EXPORTER_LOG_FORMAT=json
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 256m
+#           cpus: "0.1"
+
+# version: "3.8"
+
+# services:
+#   # ================================
+#   # SINGLE REDIS NODE (STANDALONE MODE)
+#   # ================================
+#   redis:
+#     image: redis:latest
+#     container_name: redis-secure
+#     ports:
+#       - "6379:6379"
+#     command: redis-server --requirepass ${REDIS_PASSWORD:-redis123}
+#     env_file:
+#       - .env
+#     healthcheck:
+#       test: ["CMD", "redis-cli", "-p", "6379", "-a", "${REDIS_PASSWORD}", "ping"]
+#       interval: 5s
+#       timeout: 3s
+#       retries: 5
+
+#   # ================================
+#   # REDIS COMMANDER (MANAGEMENT UI)
+#   # ================================
+#   redis-commander:
+#     image: rediscommander/redis-commander:latest
+#     container_name: redis-commander
+#     depends_on:
+#       redis-node-1:
+#         condition: service_healthy
+#     ports:
+#       - "8082:8081"
+#     environment:
+#       - REDIS_HOSTS=single:redis-node-1:6379:0:${REDIS_PASSWORD:-redis123}
+#       - HTTP_USER=admin
+#       - HTTP_PASSWORD=${REDIS_COMMANDER_PASSWORD:-admin123}
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 512m
+#           cpus: "0.25"
+#     healthcheck:
+#       test: ["CMD", "curl", "-f", "http://localhost:8081"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   # ================================
+#   # REDIS EXPORTER
+#   # ================================
+#   redis-exporter:
+#     image: oliver006/redis_exporter:latest
+#     container_name: redis-exporter
+#     depends_on:
+#       redis-node-1:
+#         condition: service_healthy
+#     ports:
+#       - "9121:9121"
+#     environment:
+#       - REDIS_ADDR=redis://redis-node-1:6379
+#       - REDIS_PASSWORD=${REDIS_PASSWORD:-redis123}
+#       - REDIS_EXPORTER_LOG_FORMAT=json
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 256m
+#           cpus: "0.1"
+#     healthcheck:
+#       test: ["CMD", "curl", "-f", "http://localhost:9121/metrics"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+#   # ================================
+#   # MONGODB
+#   # ================================
+#   mongodb:
+#     image: mongo:7.0
+#     container_name: mongodb
+#     ports:
+#       - "27017:27017"
+#     environment:
+#       MONGO_INITDB_DATABASE: authdb
+#       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-admin}
+#       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-password123}
+#     volumes:
+#       - mongodb_data:/data/db
+#       - mongodb_config:/data/configdb
+#       - ./init-scripts:/docker-entrypoint-initdb.d:ro
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#     healthcheck:
+#       test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 40s
+
+#   # ================================
+#   # KAFKA CLUSTER
+#   # ================================
+#   zookeeper:
+#     image: confluentinc/cp-zookeeper:7.5.0
+#     container_name: zookeeper
+#     ports:
+#       - "2181:2181"
+#     environment:
+#       ZOOKEEPER_CLIENT_PORT: 2181
+#       ZOOKEEPER_TICK_TIME: 2000
+#       ZOOKEEPER_INIT_LIMIT: 10
+#       ZOOKEEPER_SYNC_LIMIT: 5
+#       ZOOKEEPER_MAX_CLIENT_CNXNS: 60
+#     volumes:
+#       - zookeeper_data:/var/lib/zookeeper/data
+#       - zookeeper_logs:/var/lib/zookeeper/log
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1g
+#           cpus: "0.5"
+#     healthcheck:
+#       test: ["CMD", "nc", "-z", "localhost", "2181"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   kafka1:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka1
+#     depends_on:
+#       zookeeper:
+#         condition: service_healthy
+#     ports:
+#       - "9092:9092"
+#       - "19092:19092"
+#     environment:
+#       KAFKA_BROKER_ID: 1
+#       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+#       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka1:9092,PLAINTEXT_HOST://localhost:19092
+#       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+#       KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_HOST://0.0.0.0:19092
+#       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+#       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+#       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+#       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+#       KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+#       KAFKA_MIN_INSYNC_REPLICAS: 2
+#       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+#       KAFKA_NUM_PARTITIONS: 6
+#       KAFKA_COMPRESSION_TYPE: snappy
+#       KAFKA_HEAP_OPTS: "-Xmx1g -Xms1g"
+#     volumes:
+#       - kafka_1_data:/var/lib/kafka/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#     healthcheck:
+#       test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 60s
+
+#   kafka2:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka2
+#     depends_on:
+#       zookeeper:
+#         condition: service_healthy
+#     ports:
+#       - "9093:9093"
+#       - "19093:19093"
+#     environment:
+#       KAFKA_BROKER_ID: 2
+#       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+#       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka2:9093,PLAINTEXT_HOST://localhost:19093
+#       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+#       KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9093,PLAINTEXT_HOST://0.0.0.0:19093
+#       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+#       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+#       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+#       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+#       KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+#       KAFKA_MIN_INSYNC_REPLICAS: 2
+#       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+#       KAFKA_NUM_PARTITIONS: 6
+#       KAFKA_COMPRESSION_TYPE: snappy
+#       KAFKA_HEAP_OPTS: "-Xmx1g -Xms1g"
+#     volumes:
+#       - kafka_2_data:/var/lib/kafka/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#     healthcheck:
+#       test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9093"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 60s
+
+#   kafka3:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka3
+#     depends_on:
+#       zookeeper:
+#         condition: service_healthy
+#     ports:
+#       - "9094:9094"
+#       - "19094:19094"
+#     environment:
+#       KAFKA_BROKER_ID: 3
+#       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+#       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka3:9094,PLAINTEXT_HOST://localhost:19094
+#       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+#       KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9094,PLAINTEXT_HOST://0.0.0.0:19094
+#       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+#       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+#       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+#       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+#       KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+#       KAFKA_MIN_INSYNC_REPLICAS: 2
+#       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+#       KAFKA_NUM_PARTITIONS: 6
+#       KAFKA_COMPRESSION_TYPE: snappy
+#       KAFKA_HEAP_OPTS: "-Xmx1g -Xms1g"
+#     volumes:
+#       - kafka_3_data:/var/lib/kafka/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#     healthcheck:
+#       test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9094"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 60s
+
+#   # ================================
+#   # SCHEMA REGISTRY
+#   # ================================
+#   schema-registry:
+#     image: confluentinc/cp-schema-registry:7.5.0
+#     container_name: schema-registry
+#     depends_on:
+#       kafka1:
+#         condition: service_healthy
+#       kafka2:
+#         condition: service_healthy
+#       kafka3:
+#         condition: service_healthy
+#     ports:
+#       - "8081:8081"
+#     environment:
+#       SCHEMA_REGISTRY_HOST_NAME: schema-registry
+#       SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka1:9092,kafka2:9093,kafka3:9094
+#       SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+#       SCHEMA_REGISTRY_KAFKASTORE_TOPIC_REPLICATION_FACTOR: 3
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1g
+#           cpus: "0.5"
+#     healthcheck:
+#       test: ["CMD", "curl", "-f", "http://localhost:8081/subjects"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 40s
+
+#   # ================================
+#   # KAFKA UI
+#   # ================================
+#   kafka-ui:
+#     image: provectuslabs/kafka-ui:latest
+#     container_name: kafka-ui
+#     depends_on:
+#       kafka1:
+#         condition: service_healthy
+#       kafka2:
+#         condition: service_healthy
+#       kafka3:
+#         condition: service_healthy
+#       schema-registry:
+#         condition: service_healthy
+#     ports:
+#       - "8080:8080"
+#     environment:
+#       KAFKA_CLUSTERS_0_NAME: auth-cluster
+#       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka1:9092,kafka2:9093,kafka3:9094
+#       KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+#       KAFKA_CLUSTERS_0_SCHEMAREGISTRY: http://schema-registry:8081
+#       DYNAMIC_CONFIG_ENABLED: "true"
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     healthcheck:
+#       test: ["CMD", "curl", "-f", "http://localhost:8080"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   # ================================
+#   # MONITORING STACK
+#   # ================================
+#   prometheus:
+#     image: prom/prometheus:latest
+#     container_name: prometheus
+#     command:
+#       - "--config.file=/etc/prometheus/prometheus.yml"
+#       - "--storage.tsdb.path=/prometheus"
+#       - "--web.console.libraries=/usr/share/prometheus/console_libraries"
+#       - "--web.console.templates=/usr/share/prometheus/consoles"
+#       - "--storage.tsdb.retention.time=30d"
+#       - "--web.enable-lifecycle"
+#     ports:
+#       - "9091:9090"
+#     volumes:
+#       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+#       - prometheus_data:/prometheus
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#     healthcheck:
+#       test: ["CMD", "curl", "-f", "http://localhost:9090/-/healthy"]
+#       interval: 30s
+#       timeout: 5s
+#       retries: 3
+#       start_period: 30s
+
+#   grafana:
+#     image: grafana/grafana:latest
+#     container_name: grafana
+#     ports:
+#       - "3001:3000"
+#     environment:
+#       - GF_SECURITY_ADMIN_USER=${GRAFANA_USER:-admin}
+#       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin123}
+#       - GF_USERS_ALLOW_SIGN_UP=false
+#     volumes:
+#       - grafana_data:/var/lib/grafana
+#       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+#       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1g
+#           cpus: "0.5"
+#     healthcheck:
+#       test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+#       interval: 30s
+#       timeout: 5s
+#       retries: 3
+#       start_period: 30s
+
+#   jaeger:
+#     image: jaegertracing/all-in-one:1.49
+#     container_name: jaeger
+#     ports:
+#       - "5775:5775/udp"
+#       - "6831:6831/udp"
+#       - "6832:6832/udp"
+#       - "5778:5778"
+#       - "16686:16686"
+#       - "14268:14268"
+#       - "14250:14250"
+#       - "9411:9411"
+#     environment:
+#       COLLECTOR_ZIPKIN_HOST_PORT: :9411
+#       SPAN_STORAGE_TYPE: memory
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     healthcheck:
+#       test: ["CMD", "curl", "-f", "http://localhost:14269/"]
+#       interval: 30s
+#       timeout: 5s
+#       retries: 3
+#       start_period: 30s
+
+#   # ================================
+#   # TOPIC INITIALIZERS
+#   # ================================
+#   kafka-init:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka-init
+#     depends_on:
+#       kafka1:
+#         condition: service_healthy
+#       kafka2:
+#         condition: service_healthy
+#       kafka3:
+#         condition: service_healthy
+#     command: |
+#       bash -c "
+#       echo 'Waiting for Kafka to be ready...'
+#       sleep 30
+#       echo 'Creating topics for auth service...'
+#       kafka-topics --create --topic user-events --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic auth-events --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic audit-logs --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic notifications --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic cache-events --bootstrap-server kafka1:9092 --partitions 3 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic session-events --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       echo 'Topics created successfully!'
+#       kafka-topics --list --bootstrap-server kafka1:9092
+#       "
+#     networks:
+#       - auth-network
+#     restart: "no"
+
+# # ================================
+# # NETWORKS
+# # ================================
+# networks:
+#   auth-network:
+#     driver: bridge
+#     ipam:
+#       config:
+#         - subnet: 172.20.0.0/16
+
+# # ================================
+# # VOLUMES
+# # ================================
+# volumes:
+#   redis_node_1_data:
+#     driver: local
+#   mongodb_data:
+#     driver: local
+#   mongodb_config:
+#     driver: local
+#   zookeeper_data:
+#     driver: local
+#   zookeeper_logs:
+#     driver: local
+#   kafka_1_data:
+#     driver: local
+#   kafka_2_data:
+#     driver: local
+#   kafka_3_data:
+#     driver: local
+#   prometheus_data:
+#     driver: local
+#   grafana_data:
+#     driver: local
+
+# version: '3.8'
+
+# version: "3.8"
+
+# services:
+#   # ================================
+#   # SINGLE REDIS NODE (STANDALONE MODE)
+#   # ================================
+#   redis:
+#     image: redis:7-alpine
+#     container_name: redis-secure
+#     command: redis-server --requirepass ${REDIS_PASSWORD:-redis123}
+#     ports:
+#       - "6379:6379"
+#     env_file:
+#       - .env
+#     volumes:
+#       - redis_data:/data
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "redis-cli",
+#           "-p",
+#           "6379",
+#           "-a",
+#           "${REDIS_PASSWORD:-redis123}",
+#           "ping",
+#         ]
+#       interval: 5s
+#       timeout: 3s
+#       retries: 5
+#       start_period: 10s
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1g
+#           cpus: "0.5"
+
+#   # ================================
+#   # REDIS COMMANDER (MANAGEMENT UI)
+#   # ================================
+#   redis-commander:
+#     image: rediscommander/redis-commander:latest
+#     container_name: redis-commander
+#     depends_on:
+#       redis:
+#         condition: service_healthy
+#     ports:
+#       - "8082:8081"
+#     environment:
+#       - REDIS_HOSTS=single:redis:6379:0:${REDIS_PASSWORD:-redis123}
+#       - HTTP_USER=admin
+#       - HTTP_PASSWORD=${REDIS_COMMANDER_PASSWORD:-admin123}
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 512m
+#           cpus: "0.25"
+#     healthcheck:
+#       test: ["CMD", "curl", "-f", "http://localhost:8081"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   # ================================
+#   # REDIS EXPORTER (for Prometheus metrics)
+#   # ================================
+#   redis-exporter:
+#     image: oliver006/redis_exporter:latest
+#     container_name: redis-exporter
+#     depends_on:
+#       redis:
+#         condition: service_healthy
+#     ports:
+#       - "9121:9121"
+#     environment:
+#       - REDIS_ADDR=redis://redis:6379
+#       - REDIS_PASSWORD=${REDIS_PASSWORD:-redis123}
+#       - REDIS_EXPORTER_LOG_FORMAT=json
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 256m
+#           cpus: "0.1"
+#     healthcheck:
+#       test: ["CMD", "curl", "-f", "http://localhost:9121/metrics"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   # ================================
+#   # AUTH SERVICE
+#   # ================================
+#   auth-service:
+#     build:
+#       context: .
+#       dockerfile: Dockerfile
+#     container_name: auth-service-phase3
+#     ports:
+#       - "3000:3000"
+#       - "9090:9090"
+#     environment:
+#       - NODE_ENV=production
+#       - PORT=3000
+#       - METRICS_PORT=9090
+#       - JWT_SECRET=${JWT_SECRET:-your-jwt-secret-here}
+#       - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-your-refresh-secret-here}
+#       - MONGODB_URI=mongodb://admin:admin123@mongodb:27017/authdb
+#       - REDIS_HOST=redis
+#       - REDIS_PORT=6379
+#       - REDIS_PASSWORD=${REDIS_PASSWORD:-redis123}
+#       - REDIS_CLUSTER_MODE=false
+#       - KAFKA_BROKERS=kafka1:9092,kafka2:9093,kafka3:9094
+#       - KAFKA_CLIENT_ID=auth-service
+#       - KAFKA_GROUP_ID=auth-service-group
+#       - LOG_LEVEL=info
+#     depends_on:
+#       redis:
+#         condition: service_healthy
+#       mongodb:
+#         condition: service_healthy
+#       kafka1:
+#         condition: service_healthy
+#       kafka2:
+#         condition: service_healthy
+#       kafka3:
+#         condition: service_healthy
+#     volumes:
+#       - ./logs:/app/logs
+#       - ./src:/app/src:ro
+#     healthcheck:
+#       test: ["CMD", "curl", "-f", "http://localhost:3000/api/v1/health"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 60s
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1g
+#           cpus: "0.5"
+
+#   # ================================
+#   # MONGODB
+#   # ================================
+#   mongodb:
+#     image: mongo:7.0
+#     container_name: mongodb
+#     ports:
+#       - "27017:27017"
+#     environment:
+#       MONGO_INITDB_DATABASE: authdb
+#       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-admin}
+#       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-password123}
+#     volumes:
+#       - mongodb_data:/data/db
+#       - mongodb_config:/data/configdb
+#       - ./init-scripts:/docker-entrypoint-initdb.d:ro
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#     healthcheck:
+#       test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 40s
+
+#   # ================================
+#   # ZOOKEEPER
+#   # ================================
+#   zookeeper:
+#     image: confluentinc/cp-zookeeper:7.5.0
+#     container_name: zookeeper
+#     ports:
+#       - "2181:2181"
+#     environment:
+#       ZOOKEEPER_CLIENT_PORT: 2181
+#       ZOOKEEPER_TICK_TIME: 2000
+#       ZOOKEEPER_INIT_LIMIT: 10
+#       ZOOKEEPER_SYNC_LIMIT: 5
+#       ZOOKEEPER_MAX_CLIENT_CNXNS: 60
+#     volumes:
+#       - zookeeper_data:/var/lib/zookeeper/data
+#       - zookeeper_logs:/var/lib/zookeeper/log
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1g
+#           cpus: "0.5"
+#     healthcheck:
+#       test: ["CMD", "nc", "-z", "localhost", "2181"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   # ================================
+#   # KAFKA CLUSTER
+#   # ================================
+#   kafka1:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka1
+#     depends_on:
+#       zookeeper:
+#         condition: service_healthy
+#     ports:
+#       - "9092:9092"
+#       - "19092:19092"
+#     environment:
+#       KAFKA_BROKER_ID: 1
+#       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+#       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka1:9092,PLAINTEXT_HOST://localhost:19092
+#       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+#       KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_HOST://0.0.0.0:19092
+#       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+#       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+#       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+#       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+#       KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+#       KAFKA_MIN_INSYNC_REPLICAS: 2
+#       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+#       KAFKA_NUM_PARTITIONS: 6
+#       KAFKA_COMPRESSION_TYPE: snappy
+#       KAFKA_HEAP_OPTS: "-Xmx1g -Xms1g"
+#     volumes:
+#       - kafka_1_data:/var/lib/kafka/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "kafka-broker-api-versions",
+#           "--bootstrap-server",
+#           "localhost:9092",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 60s
+
+#   kafka2:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka2
+#     depends_on:
+#       zookeeper:
+#         condition: service_healthy
+#     ports:
+#       - "9093:9093"
+#       - "19093:19093"
+#     environment:
+#       KAFKA_BROKER_ID: 2
+#       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+#       # KAFKA愈
+
+#       # Continuing from where the configuration was cut off
+#       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka2:9093,PLAINTEXT_HOST://localhost:19093
+#       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+#       KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9093,PLAINTEXT_HOST://0.0.0.0:19093
+#       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+#       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+#       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+#       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+#       KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+#       KAFKA_MIN_INSYNC_REPLICAS: 2
+#       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+#       KAFKA_NUM_PARTITIONS: 6
+#       KAFKA_COMPRESSION_TYPE: snappy
+#       KAFKA_HEAP_OPTS: "-Xmx1g -Xms1g"
+#     volumes:
+#       - kafka_2_data:/var/lib/kafka/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "kafka-broker-api-versions",
+#           "--bootstrap-server",
+#           "localhost:9093",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 60s
+
+#   kafka3:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka3
+#     depends_on:
+#       zookeeper:
+#         condition: service_healthy
+#     ports:
+#       - "9094:9094"
+#       - "19094:19094"
+#     environment:
+#       KAFKA_BROKER_ID: 3
+#       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+#       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka3:9094,PLAINTEXT_HOST://localhost:19094
+#       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+#       KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9094,PLAINTEXT_HOST://0.0.0.0:19094
+#       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+#       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+#       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+#       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+#       KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+#       KAFKA_MIN_INSYNC_REPLICAS: 2
+#       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+#       KAFKA_NUM_PARTITIONS: 6
+#       KAFKA_COMPRESSION_TYPE: snappy
+#       KAFKA_HEAP_OPTS: "-Xmx1g -Xms1g"
+#     volumes:
+#       - kafka_3_data:/var/lib/kafka/data
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#     healthcheck:
+#       test:
+#         [
+#           "CMD",
+#           "kafka-broker-api-versions",
+#           "--bootstrap-server",
+#           "localhost:9094",
+#         ]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 60s
+
+#   # ================================
+#   # SCHEMA REGISTRY
+#   # ================================
+#   schema-registry:
+#     image: confluentinc/cp-schema-registry:7.5.0
+#     container_name: schema-registry
+#     depends_on:
+#       kafka1:
+#         condition: service_healthy
+#       kafka2:
+#         condition: service_healthy
+#       kafka3:
+#         condition: service_healthy
+#     ports:
+#       - "8081:8081"
+#     environment:
+#       SCHEMA_REGISTRY_HOST_NAME: schema-registry
+#       SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka1:9092,kafka2:9093,kafka3:9094
+#       SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+#       SCHEMA_REGISTRY_KAFKASTORE_TOPIC_REPLICATION_FACTOR: 3
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1g
+#           cpus: "0.5"
+#     healthcheck:
+#       test: ["CMD", "curl", "-f", "http://localhost:8081/subjects"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 40s
+
+#   # ================================
+#   # KAFKA UI
+#   # ================================
+#   kafka-ui:
+#     image: provectuslabs/kafka-ui:latest
+#     container_name: kafka-ui
+#     depends_on:
+#       kafka1:
+#         condition: service_healthy
+#       kafka2:
+#         condition: service_healthy
+#       kafka3:
+#         condition: service_healthy
+#       schema-registry:
+#         condition: service_healthy
+#     ports:
+#       - "8080:8080"
+#     environment:
+#       KAFKA_CLUSTERS_0_NAME: auth-cluster
+#       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka1:9092,kafka2:9093,kafka3:9094
+#       KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+#       KAFKA_CLUSTERS_0_SCHEMAREGISTRY: http://schema-registry:8081
+#       DYNAMIC_CONFIG_ENABLED: "true"
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     healthcheck:
+#       test: ["CMD", "curl", "-f", "http://localhost:8080"]
+#       interval: 30s
+#       timeout: 10s
+#       retries: 3
+#       start_period: 30s
+
+#   # ================================
+#   # MONITORING STACK
+#   # ================================
+#   prometheus:
+#     image: prom/prometheus:latest
+#     container_name: prometheus
+#     command:
+#       - "--config.file=/etc/prometheus/prometheus.yml"
+#       - "--storage.tsdb.path=/prometheus"
+#       - "--web.console.libraries=/usr/share/prometheus/console_libraries"
+#       - "--web.console.templates=/usr/share/prometheus/consoles"
+#       - "--storage.tsdb.retention.time=30d"
+#       - "--web.enable-lifecycle"
+#     ports:
+#       - "9091:9090"
+#     volumes:
+#       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+#       - prometheus_data:/prometheus
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 2g
+#           cpus: "1.0"
+#     healthcheck:
+#       test: ["CMD", "curl", "-f", "http://localhost:9090/-/healthy"]
+#       interval: 30s
+#       timeout: 5s
+#       retries: 3
+#       start_period: 30s
+
+#   grafana:
+#     image: grafana/grafana:latest
+#     container_name: grafana
+#     ports:
+#       - "3001:3000"
+#     environment:
+#       - GF_SECURITY_ADMIN_USER=${GRAFANA_USER:-admin}
+#       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin123}
+#       - GF_USERS_ALLOW_SIGN_UP=false
+#     volumes:
+#       - grafana_data:/var/lib/grafana
+#       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+#       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     deploy:
+#       resources:
+#         limits:
+#           memory: 1g
+#           cpus: "0.5"
+#     healthcheck:
+#       test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+#       interval: 30s
+#       timeout: 5s
+#       retries: 3
+#       start_period: 30s
+
+#   jaeger:
+#     image: jaegertracing/all-in-one:1.49
+#     container_name: jaeger
+#     ports:
+#       - "5775:5775/udp"
+#       - "6831:6831/udp"
+#       - "6832:6832/udp"
+#       - "5778:5778"
+#       - "16686:16686"
+#       - "14268:14268"
+#       - "14250:14250"
+#       - "9411:9411"
+#     environment:
+#       COLLECTOR_ZIPKIN_HOST_PORT: :9411
+#       SPAN_STORAGE_TYPE: memory
+#     networks:
+#       - auth-network
+#     restart: unless-stopped
+#     healthcheck:
+#       test: ["CMD", "curl", "-f", "http://localhost:14269/"]
+#       interval: 30s
+#       timeout: 5s
+#       retries: 3
+#       start_period: 30s
+
+#   # ================================
+#   # TOPIC INITIALIZERS
+#   # ================================
+#   kafka-init:
+#     image: confluentinc/cp-kafka:7.5.0
+#     container_name: kafka-init
+#     depends_on:
+#       kafka1:
+#         condition: service_healthy
+#       kafka2:
+#         condition: service_healthy
+#       kafka3:
+#         condition: service_healthy
+#     command: |
+#       bash -c "
+#       echo 'Waiting for Kafka to be ready...'
+#       sleep 30
+#       echo 'Creating topics for auth service...'
+#       kafka-topics --create --topic user-events --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic auth-events --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic audit-logs --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic notifications --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic cache-events --bootstrap-server kafka1:9092 --partitions 3 --replication-factor 3 --if-not-exists
+#       kafka-topics --create --topic session-events --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+#       echo 'Topics created successfully!'
+#       kafka-topics --list --bootstrap-server kafka1:9092
+#       "
+#     networks:
+#       - auth-network
+#     restart: "no"
+
+# # ================================
+# # NETWORKS
+# # ================================
+# networks:
+#   auth-network:
+#     driver: bridge
+#     ipam:
+#       config:
+#         - subnet: 172.20.0.0/16
+
+# # ================================
+# # VOLUMES
+# # ================================
+# volumes:
+#   redis_data:
+#     driver: local
+#   mongodb_data:
+#     driver: local
+#   mongodb_config:
+#     driver: local
+#   zookeeper_data:
+#     driver: local
+#   zookeeper_logs:
+#     driver: local
+#   kafka_1_data:
+#     driver: local
+#   kafka_2_data:
+#     driver: local
+#   kafka_3_data:
+#     driver: local
+#   prometheus_data:
+#     driver: local
+#   grafana_data:
+#     driver: local
+
+# version: "3.8"
+
+services:
+  auth-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: auth-service-phase3
+    ports:
+      - "3000:3000"
+      - "9090:9090"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - METRICS_PORT=9090
+      - JWT_SECRET=${JWT_SECRET:-your-jwt-secret-here}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-your-refresh-secret-here}
+      - MONGODB_URI=mongodb+srv://chacha:chacha@cluster0.me7m5.mongodb.net/final-auth-service?retryWrites=true&w=majority
+      - KAFKA_BROKERS=kafka1:9092,kafka2:9093,kafka3:9094
+      - KAFKA_CLIENT_ID=auth-service
+      - KAFKA_GROUP_ID=auth-service-group
+      - LOG_LEVEL=info
+      - KAFKAJS_NO_PARTITIONER_WARNING=1
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      kafka1:
+        condition: service_healthy
+      kafka2:
+        condition: service_healthy
+      kafka3:
+        condition: service_healthy
+    volumes:
+      - ./logs:/app/logs
+      - ./src:/app/src:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - auth-network
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+          cpus: "0.5"
+
+  # ================================
+  # MONGODB
+  # ================================
+  mongodb:
+    image: mongo:7.0
+    container_name: mongodb
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: authdb
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-password123}
+    volumes:
+      - mongodb_data:/data/db
+      - mongodb_config:/data/configdb
+      - ./init-scripts:/docker-entrypoint-initdb.d:ro
+    networks:
+      - auth-network
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+          cpus: "1.0"
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # ================================
+  # ZOOKEEPER
+  # ================================
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: zookeeper
+    ports:
+      - "2181:2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+      ZOOKEEPER_INIT_LIMIT: 10
+      ZOOKEEPER_SYNC_LIMIT: 5
+      ZOOKEEPER_MAX_CLIENT_CNXNS: 60
+    volumes:
+      - zookeeper_data:/var/lib/zookeeper/data
+      - zookeeper_logs:/var/lib/zookeeper/log
+    networks:
+      - auth-network
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+          cpus: "0.5"
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "2181"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # ================================
+  # KAFKA CLUSTER
+  # ================================
+  kafka1:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: kafka1
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    ports:
+      - "9092:9092"
+      - "19092:19092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka1:9092,PLAINTEXT_HOST://localhost:19092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_HOST://0.0.0.0:19092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_NUM_PARTITIONS: 6
+      KAFKA_COMPRESSION_TYPE: snappy
+      KAFKA_HEAP_OPTS: "-Xmx1g -Xms1g"
+    volumes:
+      - kafka_1_data:/var/lib/kafka/data
+    networks:
+      - auth-network
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+          cpus: "1.0"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "kafka-broker-api-versions",
+          "--bootstrap-server",
+          "localhost:9092",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  kafka2:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: kafka2
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    ports:
+      - "9093:9093"
+      - "19093:19093"
+    environment:
+      KAFKA_BROKER_ID: 2
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka2:9093,PLAINTEXT_HOST://localhost:19093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9093,PLAINTEXT_HOST://0.0.0.0:19093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_NUM_PARTITIONS: 6
+      KAFKA_COMPRESSION_TYPE: snappy
+      KAFKA_HEAP_OPTS: "-Xmx1g -Xms1g"
+    volumes:
+      - kafka_2_data:/var/lib/kafka/data
+    networks:
+      - auth-network
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+          cpus: "1.0"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "kafka-broker-api-versions",
+          "--bootstrap-server",
+          "localhost:9093",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  kafka3:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: kafka3
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    ports:
+      - "9094:9094"
+      - "19094:19094"
+    environment:
+      KAFKA_BROKER_ID: 3
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka3:9094,PLAINTEXT_HOST://localhost:19094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9094,PLAINTEXT_HOST://0.0.0.0:19094
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_NUM_PARTITIONS: 6
+      KAFKA_COMPRESSION_TYPE: snappy
+      KAFKA_HEAP_OPTS: "-Xmx1g -Xms1g"
+    volumes:
+      - kafka_3_data:/var/lib/kafka/data
+    networks:
+      - auth-network
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+          cpus: "1.0"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "kafka-broker-api-versions",
+          "--bootstrap-server",
+          "localhost:9094",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # ================================
+  # SCHEMA REGISTRY
+  # ================================
+  schema-registry:
+    image: confluentinc/cp-schema-registry:7.5.0
+    container_name: schema-registry
+    depends_on:
+      kafka1:
+        condition: service_healthy
+      kafka2:
+        condition: service_healthy
+      kafka3:
+        condition: service_healthy
+    ports:
+      - "8081:8081"
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka1:9092,kafka2:9093,kafka3:9094
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+      SCHEMA_REGISTRY_KAFKASTORE_TOPIC_REPLICATION_FACTOR: 3
+    networks:
+      - auth-network
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+          cpus: "0.5"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/subjects"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # ================================
+  # KAFKA UI
+  # ================================
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: kafka-ui
+    depends_on:
+      kafka1:
+        condition: service_healthy
+      kafka2:
+        condition: service_healthy
+      kafka3:
+        condition: service_healthy
+      schema-registry:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: auth-cluster
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka1:9092,kafka2:9093,kafka3:9094
+      KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+      KAFKA_CLUSTERS_0_SCHEMAREGISTRY: http://schema-registry:8081
+      DYNAMIC_CONFIG_ENABLED: "true"
+    networks:
+      - auth-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # ================================
+  # MONITORING STACK
+  # ================================
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.console.libraries=/usr/share/prometheus/console_libraries"
+      - "--web.console.templates=/usr/share/prometheus/consoles"
+      - "--storage.tsdb.retention.time=30d"
+      - "--web.enable-lifecycle"
+    ports:
+      - "9091:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - auth-network
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+          cpus: "1.0"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9090/-/healthy"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin123}
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks:
+      - auth-network
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+          cpus: "0.5"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.49
+    container_name: jaeger
+    ports:
+      - "5775:5775/udp"
+      - "6831:6831/udp"
+      - "6832:6832/udp"
+      - "5778:5778"
+      - "16686:16686"
+      - "14268:14268"
+      - "14250:14250"
+      - "9411:9411"
+    environment:
+      COLLECTOR_ZIPKIN_HOST_PORT: :9411
+      SPAN_STORAGE_TYPE: memory
+    networks:
+      - auth-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:14269/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # ================================
+  # TOPIC INITIALIZERS
+  # ================================
+  kafka-init:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: kafka-init
+    depends_on:
+      kafka1:
+        condition: service_healthy
+      kafka2:
+        condition: service_healthy
+      kafka3:
+        condition: service_healthy
+    command: |
+      bash -c "
+      echo 'Waiting for Kafka to be ready...'
+      sleep 30
+      echo 'Creating topics for auth service...'
+      kafka-topics --create --topic user-events --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+      kafka-topics --create --topic auth-events --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+      kafka-topics --create --topic audit-logs --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+      kafka-topics --create --topic notifications --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+      kafka-topics --create --topic cache-events --bootstrap-server kafka1:9092 --partitions 3 --replication-factor 3 --if-not-exists
+      kafka-topics --create --topic session-events --bootstrap-server kafka1:9092 --partitions 6 --replication-factor 3 --if-not-exists
+      echo 'Topics created successfully!'
+      kafka-topics --list --bootstrap-server kafka1:9092
+      "
+    networks:
+      - auth-network
+    restart: "no"
+
+# ================================
+# NETWORKS
+# ================================
+networks:
+  auth-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+# ================================
+# VOLUMES
+# ================================
+volumes:
+  mongodb_data:
+    driver: local
+  mongodb_config:
+    driver: local
+  zookeeper_data:
+    driver: local
+  zookeeper_logs:
+    driver: local
+  kafka_1_data:
+    driver: local
+  kafka_2_data:
+    driver: local
+  kafka_3_data:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local

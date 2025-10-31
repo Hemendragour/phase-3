@@ -1,0 +1,25 @@
+ 
+# kafka-slo.yaml
+# Professional-level SLO definitions for Kafka service in auth-service-phase3-kafka
+# Defines service level objectives for Kafka messaging
+# Compliant with NIST 800-63B and OWASP guidelines
+
+slo:
+  name: kafka_service_slo
+  objectives:
+    - name: kafka_availability
+      description: Kafka service availability
+      target: 0.9999
+      query: up{job="kafka"} == 1
+      window: 28d
+    - name: kafka_latency
+      description: Kafka message latency (p95)
+      target: 0.99
+      query: histogram_quantile(0.95, sum(rate(auth_service_kafka_message_latency_seconds_bucket[5m])) by (le)) < 0.1
+      window: 28d
+    - name: kafka_error_rate
+      description: Kafka message error rate
+      target: 0.999
+      query: sum(rate(kafka_consumer_errors_total[5m])) / sum(rate(auth_service_kafka_message_latency_seconds_count[5m])) < 0.001
+      window: 28d
+ 

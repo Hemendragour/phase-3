@@ -1,0 +1,7 @@
+{
+  "requiredFor": ["admin", "high_risk"],
+  "methods": ["totp", "sms", "email"],
+  "enforceAfterDays": 90,
+  "maxFailedAttempts": 3,
+  "lockoutDuration": 1800
+}

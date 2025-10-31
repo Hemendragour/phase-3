@@ -1,0 +1,25 @@
+ 
+# api-slo.yaml
+# Professional-level SLO definitions for API service in auth-service-phase3-kafka
+# Defines service level objectives for API endpoints
+# Compliant with NIST 800-63B and OWASP guidelines
+
+slo:
+  name: api_service_slo
+  objectives:
+    - name: api_availability
+      description: API service availability
+      target: 0.9999
+      query: up{job="auth_service"} == 1
+      window: 28d
+    - name: api_latency
+      description: API request latency (p95)
+      target: 0.99
+      query: histogram_quantile(0.95, sum(rate(auth_service_http_request_duration_seconds_bucket{status_code=~"2.."}[5m])) by (le)) < 0.3
+      window: 28d
+    - name: api_error_rate
+      description: API error rate
+      target: 0.999
+      query: sum(rate(auth_service_http_request_duration_seconds_count{status_code=~"5.."}[5m])) / sum(rate(auth_service_http_request_duration_seconds_count[5m])) < 0.001
+      window: 28d
+ 

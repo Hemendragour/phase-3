@@ -1,0 +1,7 @@
+{
+  "maxSessionDuration": 86400,
+  "maxConcurrentSessions": 3,
+  "idleTimeout": 1800,
+  "refreshTokenTTL": 604800,
+  "invalidateOnIPChange": true
+}

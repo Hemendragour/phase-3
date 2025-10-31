@@ -1,0 +1,26 @@
+
+ 
+# auth-slo.yaml
+# Professional-level SLO definitions for auth service in auth-service-phase3-kafka
+# Defines service level objectives for authentication
+# Compliant with NIST 800-63B and OWASP guidelines
+
+slo:
+  name: auth_service_slo
+  objectives:
+    - name: auth_availability
+      description: Authentication service availability
+      target: 0.9999
+      query: up{job="auth_service"} == 1
+      window: 28d
+    - name: auth_latency
+      description: Authentication request latency (p95)
+      target: 0.99
+      query: histogram_quantile(0.95, sum(rate(auth_service_http_request_duration_seconds_bucket{status_code=~"2.."}[5m])) by (le)) < 0.5
+      window: 28d
+    - name: auth_error_rate
+      description: Authentication error rate
+      target: 0.999
+      query: sum(rate(auth_service_auth_failures_total[5m])) / sum(rate(auth_service_http_request_duration_seconds_count[5m])) < 0.001
+      window: 28d
+ 
